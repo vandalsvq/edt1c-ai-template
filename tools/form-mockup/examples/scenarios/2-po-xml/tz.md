@@ -5,7 +5,7 @@
 
 ```text
 python3 tools/form-mockup/formmockup.py import tools/form-mockup/tests/fixtures/import/edt/Catalogs/_ДемоДоговоры/Forms/ФормаЭлемента/Form.form -o tools/form-mockup/examples/scenarios/2-po-xml/dogovor.json
-python3 tools/form-mockup/formmockup.py render tools/form-mockup/examples/scenarios/2-po-xml/dogovor.json -o tools/form-mockup/examples/scenarios/2-po-xml/out --png
+python3 tools/form-mockup/formmockup.py tz tools/form-mockup/examples/scenarios/2-po-xml/dogovor.json -o tools/form-mockup/examples/scenarios/2-po-xml/out
 ```
 
 Отчет импорта:
@@ -21,11 +21,22 @@ python3 tools/form-mockup/formmockup.py render tools/form-mockup/examples/scenar
 Не распознано: нет
 ```
 
+Ниже - раздел `out/dogovor.md`, как его собрал `tz` (ссылки - от каталога
+сценария), за ним - текст автора ТЗ о том, чего в модели нет.
+
 ---
 
 ### Форма «Договор»
 
-![Договор](out/dogovor.png)
+<!-- собрано formmockup.py tz из dogovor.json: правка - в модели, затем tz заново -->
+
+Вид формы: Форма элемента справочника. Модель: [`dogovor.json`](out/dogovor.json); интерактивный макет: [dogovor.html](out/dogovor.html).
+
+#### Макет
+
+![Форма «Договор»](out/dogovor.png)
+
+#### Элементы формы
 
 | Элемент | Вид | Имя | Путь к данным | Свойства | Комментарий |
 | --- | --- | --- | --- | --- | --- |
@@ -47,5 +58,3 @@ python3 tools/form-mockup/formmockup.py render tools/form-mockup/examples/scenar
 метаданных справочника, цвет надписи в группе «Подсказка» - из элемента стиля конфигурации.
 Командную панель формы элемента 1С строит сама: на макете стандартные «Записать и закрыть» и
 «Записать».
-
-Интерактивный макет: `out/dogovor.html`.
