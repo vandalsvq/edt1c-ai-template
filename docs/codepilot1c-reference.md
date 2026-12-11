@@ -106,7 +106,7 @@ Windows 2026-10-04 обновление `0915-1537` → `1003-0831` встало
 Вызовы EDT-MCP в ролях цикла этапа и документах `docs/` переводятся по таблице «Соответствие
 EDT-MCP» справочника [`docs/codepilot1c-reference.md`](docs/codepilot1c-reference.md).
 
-В проекте может быть подключён MCP-сервер **codepilot1c** - плагин 1C:EDT [ondysss/codepilot1c-edt](https://github.com/ondysss/codepilot1c-edt). Полный справочник инструментов со сценариями: [`docs/codepilot1c-reference.md`](docs/codepilot1c-reference.md). В Codex подключите сервер командой `codex mcp add codepilot1c --url http://127.0.0.1:8765/mcp`. В Claude Code используйте файл `.mcp.json` в корне репозитория; шаблон со значениями-плейсхолдерами - [`.mcp.json.example`](.mcp.json.example) (сам `.mcp.json` машинно-специфичен и в `.gitignore`).
+В проекте может быть подключён MCP-сервер **codepilot1c** - плагин 1C:EDT [ondysss/codepilot1c-edt](https://github.com/ondysss/codepilot1c-edt). Полный справочник инструментов со сценариями: [`docs/codepilot1c-reference.md`](docs/codepilot1c-reference.md). В Codex подключите сервер командой `codex mcp add codepilot1c --url http://127.0.0.1:8765/mcp`. В Claude Code используйте файл `.mcp.json` в корне репозитория; шаблон со значениями-плейсхолдерами - [`.mcp.json.example`](.mcp.json.example) (сам `.mcp.json` машинно-специфичен и в `.gitignore`). В Antigravity добавьте `"codepilot1c": {"url": "http://127.0.0.1:8765/mcp"}` в `mcpServers` файла `~/.gemini/config/mcp_config.json` (Streamable HTTP).
 
 **Правила выбора:**
 

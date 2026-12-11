@@ -1,0 +1,16 @@
+{
+  "diff-check": {
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../../../tools/diff-check/diff-check.py --хук",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

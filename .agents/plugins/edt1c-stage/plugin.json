@@ -1,0 +1,6 @@
+{
+  "name": "edt1c-stage",
+  "displayName": "1C:EDT Stage Cycle",
+  "version": "1.0.0",
+  "description": "Проектные роли цикла этапа (stage-form-designer, stage-executor, stage-tester, stage-reviewer) и PostToolUse-хук гигиены BSL для проекта 1С в EDT."
+}

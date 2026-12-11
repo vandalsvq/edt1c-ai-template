@@ -1,6 +1,6 @@
 # edt1c-ai-template
 
-**Шаблон проекта 1С:Предприятие в EDT, с которым Codex или Claude Code пишет код по стандартам 1С, работает от спецификации и проверяет себя сам.**
+**Шаблон проекта 1С:Предприятие в EDT, с которым Codex, Claude Code или Antigravity пишет код по стандартам 1С, работает от спецификации и проверяет себя сам.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![1C:EDT](https://img.shields.io/badge/1C-EDT-orange)
@@ -11,7 +11,7 @@
 
 Шаблон кладёт в репозиторий то, что агенту нужно знать до первой строки кода: стандарты 1С, порядок работы от спеки до коммита, роли проверяющих и инструменты, через которые агент видит модель EDT, а не текст файлов. Клонируете, отвечаете на вопросы инициализации - и проект готов к работе с выбранным агентом.
 
-Codex начинает с [AGENTS.md](AGENTS.md), Claude Code - с [CLAUDE.md](CLAUDE.md). Оба читают [PROJECT.md](PROJECT.md). Примеры вида `/stage` ниже используют обозначения Claude Code. В Codex вызовите `$stage` или попросите провести этап по плану.
+Codex начинает с [AGENTS.md](AGENTS.md), Claude Code - с [CLAUDE.md](CLAUDE.md), Antigravity читает [AGENTS.md](AGENTS.md) и дополнение [GEMINI.md](GEMINI.md). Все три работают по единому [PROJECT.md](PROJECT.md). Примеры вида `/stage` ниже используют обозначения Claude Code. В Codex вызовите `$stage`, в Antigravity - попросите выполнить навык `stage` (навыки подхватываются из `.agents/skills/`, роли цикла этапа - из плагина `.agents/plugins/edt1c-stage/`).
 
 ## Что вы получаете
 
@@ -47,7 +47,7 @@ Codex начинает с [AGENTS.md](AGENTS.md), Claude Code - с [CLAUDE.md](C
 
 ## Быстрый старт
 
-Создайте пустой каталог, запустите в нём Codex или Claude Code и дайте одну задачу:
+Создайте пустой каталог, запустите в нём Codex, Claude Code или Antigravity и дайте одну задачу:
 
 > Склонируй `https://github.com/vandalsvq/edt1c-ai-template.git` в текущий каталог (`git clone <url> .`) и выполни инструкцию из `docs/project-init.md`.
 
@@ -76,7 +76,7 @@ rm -rf .git && git init
 
 ### 3. Запустите промпт инициализации
 
-Откройте Codex или Claude Code в корне репозитория и скажите:
+Откройте Codex, Claude Code или Antigravity в корне репозитория и скажите:
 
 > Выполни инструкцию из `docs/project-init.md`.
 
@@ -125,7 +125,11 @@ flowchart LR
 ├── PROJECT.md          # Общий регламент и параметры проекта
 ├── AGENTS.md           # Вход Codex и порядок независимого ревью
 ├── CLAUDE.md           # Вход Claude Code, подключает PROJECT.md
-├── .agents/skills/     # Навыки Codex, ссылаются на общие процедуры в .claude/skills/
+├── GEMINI.md           # Дополнение среды Antigravity: инструменты, песочница, роли, чаты
+├── .agents/
+│   ├── skills/         # Навыки Codex и Antigravity, ссылаются на общие процедуры в .claude/skills/
+│   └── plugins/
+│       └── edt1c-stage/ # Плагин Antigravity: четыре роли цикла этапа и PostToolUse-хук diff-check
 ├── .codex/agents/      # Четыре профиля Codex для цикла этапа
 ├── README.md           # Этот файл
 ├── LICENSE             # Лицензия MIT на весь репозиторий
@@ -205,7 +209,7 @@ flowchart LR
 
 Поток правок идёт в обе стороны: общие правила приезжают из шаблона, а доработки стандартов рождаются в проектах - там реальный код.
 
-- [`sync-template`](.claude/skills/sync-template/SKILL.md) - `/sync-template` **забирает** обновления: сверяет переносимые файлы (docs со стандартами, скиллы, шаблоны спек) и не трогает проектное (`PROJECT.md`, `AGENTS.md`, `CLAUDE.md`, `README.md`, настройки, `.gitignore`, `planning/examples/`). Нейтральный префикс `prj_` и плейсхолдер `<Каталог.Имя>` заменяются на значения из `PROJECT.md` проекта. Локальные правки, которых нет в шаблоне, не затираются.
+- [`sync-template`](.claude/skills/sync-template/SKILL.md) - `/sync-template` **забирает** обновления: сверяет переносимые файлы (docs со стандартами, скиллы, шаблоны спек) и не трогает проектное (`PROJECT.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `README.md`, настройки, `.gitignore`, `planning/examples/`). Нейтральный префикс `prj_` и плейсхолдер `<Каталог.Имя>` заменяются на значения из `PROJECT.md` проекта. Локальные правки, которых нет в шаблоне, не затираются.
 - [`push-to-template`](.claude/skills/push-to-template/SKILL.md) - `/push-to-template` **поднимает** правку обратно в шаблон с обратной генерализацией: префикс проекта → `prj_`, имена проектов → плейсхолдеры, плюс чеклист смысловой чистки (номера задач, пути стенда, имена ролей и подсистем, названия продукта). Работает в клоне шаблона и останавливается на локальном коммите - push и PR остаются за владельцем.
 
 В проекте, созданном до появления Codex, перенесите собственные правила и параметры из прежнего `CLAUDE.md` в `PROJECT.md`. Сохраните клиентские команды в `CLAUDE.md` и добавьте в него импорт `@PROJECT.md`. Сверьте `AGENTS.md` проекта со входом шаблона, затем перенесите входы навыков и профили ролей вместе с соответствующими процедурами.
