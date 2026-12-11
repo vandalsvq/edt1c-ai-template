@@ -66,6 +66,17 @@ class Layout:
     dom: dict = field(default_factory=dict)
 
 
+@dataclass
+class Shot:
+    """Снимок PNG: файл, что снято (`form` - форма, `diff` - правки, `after` - «стало», `notes` - номера
+    примечаний) и закладка, если снимок - закладки не по умолчанию."""
+
+    path: Path
+    kind: str
+    pages: str = None
+    page: str = None
+
+
 def build_html(model: dict, dictionary: dict, title: str, pages: dict = None, before: dict = None,
                diff=None) -> str:
     """Самодостаточная страница: стили, скрипт и данные внутри. `pages` - закладки по умолчанию;

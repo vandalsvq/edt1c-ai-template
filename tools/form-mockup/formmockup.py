@@ -26,6 +26,12 @@
         таблица для ТЗ в Markdown русскими названиями: элементов формы (с примечаниями - колонка
         «№», номер как на снимке примечаний) или, с --before, изменений (номер - как на рисунке
         правок); код 1 - модель с нарушением схемы
+    python3 tools/form-mockup/formmockup.py tz model.json -o <каталог> [--before before.json] [--state Панель:Закладка]
+        пакет ТЗ на форму (состав и правила - tz.md): все файлы render --png и раздел `<имя>.md` - макет и
+        снимки закладок, таблица элементов или, с --before, правки и таблица изменений, примечания с номерами;
+        каталог не модели - еще копии `<имя>.json` и `<имя>__было.json`, на каждом прогоне заново. Прежние
+        `<имя>.md`, `<имя>.html`, `<имя>.png`, `<имя>__*.png` каталога удаляются. Коды - как у render; код 3 -
+        раздел без картинок
     python3 tools/form-mockup/formmockup.py compare <макет.json> <Form.form | Form.xml | модель.json>
         сверка собранной формы с макетом: XML формы импортируется, как у import, без записи файла; Markdown
         тремя разделами - «Отличия» (таблица изменений «макет → форма», как у table --before), «Заполняется
@@ -59,14 +65,17 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fmlib import DICTIONARY_PATH, SCHEMA_PATH, write_text_lf  # noqa: E402
-from fmlib import launch, pictures, render, splash  # noqa: E402
+from fmlib import launch, pictures, render, splash, tz  # noqa: E402
+from fmlib.render import Shot  # noqa: E402
 from fmlib.diff import compare, note_numbers  # noqa: E402
 from fmlib.dictionary import load_dictionary, translate  # noqa: E402
 from fmlib.importer import ImportFailure, import_form  # noqa: E402
@@ -145,38 +154,55 @@ def parse_state(text: str) -> dict:
     return pages
 
 
+@dataclass
+class Rendered:
+    """Итог отрисовки для `tz`: модель с картинками, прежняя версия, правки, снимки."""
+
+    model: dict
+    before: dict = None
+    diff: object = None
+    html: Path = None
+    shots: list = field(default_factory=list)
+    chrome: bool = True
+
+
 def command_render(args) -> int:
+    code, _ = render_files(Path(args.model), Path(args.before) if args.before else None, Path(args.output),
+                           args.state, args.std_pictures, args.png)
+    return code
+
+
+def render_files(model_file: Path, before_file, output: Path, state, std_pictures, png: bool, prepare=None):
+    """Отрисовка `render`: HTML, замер, снимки; печать - как у команды. Итог - (код, `Rendered` или None, если
+    ничего не нарисовано). `prepare` - вызов перед записью в каталог (`tz` чистит прежние файлы)."""
     try:
-        model = load_model(Path(args.model))
-        before = load_model(Path(args.before)) if args.before else None
-        pages = parse_state(args.state)
+        model = load_model(model_file)
+        before = load_model(before_file) if before_file else None
+        pages = parse_state(state)
     except (ModelLoadError, ValueError) as error:
         print(f"Ошибка: {error}", file=sys.stderr)
-        return 2
+        return 2, None
     validator = SchemaValidator.from_file(SCHEMA_PATH)
     issues = check(model, validator)
     print_issues(model, issues)
     if any(issue.code in BLOCKING_CODES for issue in issues):
         print(f"Замечаний модели: {len(issues)} - рисую после исправления (formmockup.py check)")
-        return 1
+        return 1, None
     if before is not None and blocked_before(before, validator):
-        return 1
+        return 1, None
     if issues:
         # Правила вёрстки не мешают рисовать: импортированная форма бывает и с 40
         # элементами на закладке - ее надо показать как есть
         print(f"Замечаний модели: {len(issues)} - рисую как есть")
 
-    output = Path(args.output)
-    output.mkdir(parents=True, exist_ok=True)
-    stem = Path(args.model).stem
-    html_path = output / f"{stem}.html"
+    stem = model_file.stem
     title = model["form"].get("title") or stem
     # Модель, написанная руками, стандартных картинок не несет: рендер добирает их из выгрузки
     # (архив инструмента или своя), файл модели не меняется
-    std = pictures.std_source(args.std_pictures)
+    std = pictures.std_source(std_pictures)
     if std and not std.exists():
         print(f"Ошибка: выгрузка стандартных картинок не найдена: {std}", file=sys.stderr)
-        return 2
+        return 2, None
     found = dict(before.get("pictures") or {}) if before else {}
     found.update(model.get("pictures") or {})
     for version in (model, before) if before else (model,):
@@ -189,42 +215,49 @@ def command_render(args) -> int:
         diff = compare(before, model, dictionary)
         print_warnings(diff)
         print(f"Правок: {len(diff.changes)}")
+    output.mkdir(parents=True, exist_ok=True)
+    if prepare:
+        prepare()
+    html_path = output / f"{stem}.html"
     write_text_lf(html_path, render.build_html(model, dictionary, title, pages, before, diff))
     print(f"HTML: {html_path}")
+    result = Rendered(model, before, diff, html_path)
 
     chrome, searched = render.find_chrome()
     if not chrome:
+        result.chrome = False
         where = "; ".join(searched)
-        if args.png:
+        if png:
             print(f"Chrome не найден, PNG не создан. Искали: {where}. Путь можно задать в {render.CHROME_ENV}",
                   file=sys.stderr)
-            return 3
+            return 3, result
         print(f"Замечания раскладки не проверены: Chrome не найден (искали: {where})")
-        return 1 if issues else 0
+        return (1 if issues else 0), result
 
     try:
         if diff is None:
-            layout, shots = shoot(chrome, html_path, output, stem, pages, args.png)
+            layout, shots = shoot(chrome, html_path, output, stem, pages, png)
         else:
-            layout, shots = shoot_diff(chrome, html_path, output, stem, pages, args.png)
-        if args.png and note_numbers(model["form"]):
+            layout, shots = shoot_diff(chrome, html_path, output, stem, pages, png)
+        if png and note_numbers(model["form"]):
             # Номера примечаний - отдельным снимком: основной снимок для ТЗ остается без них
             shots += shoot_notes(chrome, html_path, output, stem, pages, [] if diff is None else ["mode=after", "nodiff"])
     except render.ChromeError as error:
         print(f"Ошибка Chrome: {error}", file=sys.stderr)
-        return 2
+        return 2, None
+    result.shots = shots
 
-    for path in shots:
-        print(f"PNG: {path}")
+    for shot in shots:
+        print(f"PNG: {shot.path}")
     for error in layout.errors:
         print(f"Ошибка JS: {error} [js]")
     for note in layout.notes:
         print(f"{note} [layout]")
     if layout.notes or layout.errors:
         print(f"Замечаний раскладки: {len(layout.notes) + len(layout.errors)}")
-        return 1
+        return 1, result
     print("Замечаний раскладки нет")
-    return 1 if issues else 0
+    return (1 if issues else 0), result
 
 
 def shoot(chrome, html_path, output, stem, pages, png):
@@ -234,12 +267,12 @@ def shoot(chrome, html_path, output, stem, pages, png):
     if png:
         path = output / f"{stem}.png"
         render.screenshot(chrome, html_path, path, layout, pages)
-        shots.append(path)
+        shots.append(Shot(path, "form"))
         for pages_name, page_name, state in render.tab_states(layout, pages):
             tab_layout = render.measure(chrome, html_path, state)
             path = output / f"{stem}__{pages_name}_{page_name}.png"
             render.screenshot(chrome, html_path, path, tab_layout, state)
-            shots.append(path)
+            shots.append(Shot(path, "form", pages_name, page_name))
     return layout, shots
 
 
@@ -253,15 +286,15 @@ def shoot_diff(chrome, html_path, output, stem, pages, png):
         diff_layout = render.measure(chrome, html_path, pages, flags=changes)
         path = output / f"{stem}__правки.png"
         render.screenshot(chrome, html_path, path, diff_layout, pages, changes)
-        shots.append(path)
+        shots.append(Shot(path, "diff"))
         path = output / f"{stem}__стало.png"
         render.screenshot(chrome, html_path, path, layout, pages, after)
-        shots.append(path)
+        shots.append(Shot(path, "after"))
         for pages_name, page_name, state in render.tab_states(diff_layout, pages, changed_only=True):
             tab_layout = render.measure(chrome, html_path, state, flags=changes)
             path = output / f"{stem}__правки__{pages_name}_{page_name}.png"
             render.screenshot(chrome, html_path, path, tab_layout, state, changes)
-            shots.append(path)
+            shots.append(Shot(path, "diff", pages_name, page_name))
     return layout, shots
 
 
@@ -272,12 +305,12 @@ def shoot_notes(chrome, html_path, output, stem, pages, flags):
     layout = render.measure(chrome, html_path, pages, flags=flags)
     path = output / f"{stem}__примечания.png"
     render.screenshot(chrome, html_path, path, layout, pages, flags)
-    shots = [path]
+    shots = [Shot(path, "notes")]
     for pages_name, page_name, state in render.tab_states(layout, pages, noted_only=True):
         tab_layout = render.measure(chrome, html_path, state, flags=flags)
         path = output / f"{stem}__примечания__{pages_name}_{page_name}.png"
         render.screenshot(chrome, html_path, path, tab_layout, state, flags)
-        shots.append(path)
+        shots.append(Shot(path, "notes", pages_name, page_name))
     return shots
 
 
@@ -304,6 +337,57 @@ def command_table(args) -> int:
     print_warnings(diff)
     print(changes_table(diff, dictionary), end="")
     return 0
+
+
+def command_tz(args) -> int:
+    model_file = Path(args.model)
+    before_file = Path(args.before) if args.before else None
+    output = Path(args.output)
+    stem = model_file.stem
+
+    def prepare():
+        # Повторный прогон: снимки исчезнувших закладок и правок не должны остаться в пакете
+        for path in tz.stale_files(output, stem):
+            path.unlink()
+
+    code, result = render_files(model_file, before_file, output, args.state, args.std_pictures, True, prepare)
+    if result is None:
+        return code
+    model_ref, before_ref = package_models(model_file, before_file, output, stem)
+    dictionary = load_dictionary(DICTIONARY_PATH)
+    text = tz.build(result.model, dictionary, stem, result.shots, result.html.name, model_ref, result.before,
+                    before_ref, result.diff, result.chrome)
+    path = output / f"{stem}.md"
+    write_text_lf(path, text)
+    print(f"Раздел ТЗ: {path}")
+    return code
+
+
+def package_models(model_file: Path, before_file, output: Path, stem: str):
+    """Модели пакета - пути от каталога пакета для ссылок раздела. Пакет не в каталоге модели - копии
+    `<имя>.json` и `<имя>__было.json`, на каждом прогоне заново: иначе копия отстанет от правок модели.
+    В каталоге модели - ничего не копируется, ссылки на файлы как есть."""
+    if output.resolve() == model_file.resolve().parent:
+        return model_file.name, relative(before_file, output) if before_file else None
+    refs = []
+    for source, name in ((model_file, f"{stem}.json"), (before_file, f"{stem}__было.json")):
+        if source is None:
+            refs.append(None)
+            continue
+        copy = output / name
+        if not (copy.exists() and os.path.samefile(source, copy)):
+            shutil.copyfile(source, copy)
+            print(f"Модель: {copy}")
+        refs.append(name)
+    return refs[0], refs[1]
+
+
+def relative(path: Path, folder: Path) -> str:
+    """Путь от каталога для ссылки Markdown; на другом диске Windows - полный."""
+    try:
+        return Path(os.path.relpath(path.resolve(), folder.resolve())).as_posix()
+    except ValueError:
+        return path.resolve().as_posix()
 
 
 def command_compare(args) -> int:
@@ -508,6 +592,14 @@ def main() -> int:
     table_parser.add_argument("model", help="model.json")
     table_parser.add_argument("--before", help="прежняя версия модели: таблица изменений")
     table_parser.set_defaults(handler=command_table)
+
+    tz_parser = commands.add_parser("tz", help="пакет ТЗ на форму: раздел Markdown, снимки, макет, модель")
+    tz_parser.add_argument("model", help="model.json")
+    tz_parser.add_argument("-o", "--output", required=True, help="каталог пакета")
+    tz_parser.add_argument("--before", help="прежняя версия модели: раздел изменений формы")
+    tz_parser.add_argument("--state", help="закладки по умолчанию: Панель:Закладка[;Панель:Закладка]")
+    tz_parser.add_argument("--std-pictures", help="выгрузка стандартных картинок - как у render")
+    tz_parser.set_defaults(handler=command_tz)
 
     compare_parser = commands.add_parser("compare", help="сверка собранной формы с макетом")
     compare_parser.add_argument("mockup", help="макет - модель JSON")

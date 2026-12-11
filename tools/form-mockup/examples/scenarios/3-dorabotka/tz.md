@@ -4,21 +4,29 @@
 `dogovor.json`.
 
 ```text
-python3 tools/form-mockup/formmockup.py render tools/form-mockup/examples/scenarios/3-dorabotka/dogovor.json --before tools/form-mockup/examples/scenarios/3-dorabotka/dogovor-было.json -o tools/form-mockup/examples/scenarios/3-dorabotka/out --png
-python3 tools/form-mockup/formmockup.py table tools/form-mockup/examples/scenarios/3-dorabotka/dogovor.json --before tools/form-mockup/examples/scenarios/3-dorabotka/dogovor-было.json
+python3 tools/form-mockup/formmockup.py tz tools/form-mockup/examples/scenarios/3-dorabotka/dogovor.json --before tools/form-mockup/examples/scenarios/3-dorabotka/dogovor-было.json -o tools/form-mockup/examples/scenarios/3-dorabotka/out
 ```
 
 **Задача.** В форме договора после наименования добавить обязательное поле «Контрагент» с
 выбором. Дату подписания и вид договора поставить в одну строку. Таблицу «Условия» назвать
 «Особые условия».
 
+Ниже - раздел `out/dogovor.md`, как его собрал `tz` (ссылки - от каталога
+сценария), за ним - текст автора ТЗ о том, чего в модели нет.
+
 ---
 
 ### Изменения формы «Договор»
 
-![Правки](out/dogovor__правки.png)
+<!-- собрано formmockup.py tz из dogovor.json: правка - в модели, затем tz заново -->
 
-![Стало](out/dogovor__стало.png)
+Вид формы: Форма элемента справочника. Модель: [`dogovor.json`](out/dogovor.json), было: [`dogovor__было.json`](out/dogovor__было.json); интерактивный макет (режимы «Было / Стало / Правки», список правок): [dogovor.html](out/dogovor.html).
+
+#### Правки
+
+Номер правки на рисунке - как в таблице изменений.
+
+![Правки](out/dogovor__правки.png)
 
 | № | Элемент | Вид | Что сделано | Подробности |
 | --- | --- | --- | --- | --- |
@@ -28,8 +36,10 @@ python3 tools/form-mockup/formmockup.py table tools/form-mockup/examples/scenari
 | 4 | Вид договора (`Вид`) | Поле ввода | Перенесен | из форма в «Дата и вид», после «Дата подписания» |
 | 5 | Особые условия (`Условия`) | Таблица | Изменен | Заголовок: «Условия» → «Особые условия» |
 
+#### Стало
+
+![Стало](out/dogovor__стало.png)
+
 Новый реквизит `Контрагент` в справочнике модель не создает: макет показывает форму, состав
 реквизитов объекта - отдельная правка в ТЗ. Заголовок таблицы на форме не выводится, поэтому
 правка 5 на картинке - рамка без видимой разницы, суть правки - в таблице изменений.
-
-Интерактивный макет (режимы «Было / Стало / Правки», список правок): `out/dogovor.html`.
