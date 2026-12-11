@@ -42,9 +42,10 @@
 Переводы строк сверяются с тем, что попадёт в git: при core.autocrlf=true рабочее дерево на
 Windows в CRLF, а в репозитории LF, и это не находка.
 
-Режим --хук читает JSON хука со stdin, проверяет только правленый .bsl и молчит, если находок
-нет; находки и ошибка запуска - в stderr с кодом 2, их Claude Code показывает роли сразу после правки.
-Правка через Bash (sed, heredoc, скрипт) файла в вызове не называет: если в команде упомянут
+Режим --хук читает JSON хука со stdin (Claude Code и Antigravity), проверяет только правленый
+.bsl и молчит, если находок нет. В Claude Code находки и ошибка запуска идут в stderr с кодом 2;
+в Antigravity ответ возвращается JSON в stdout (`{"overwriteResult": ...}` или `{}`) с кодом 0.
+Правка через оболочку (sed, heredoc, скрипт) файла в вызове не называет: если в команде упомянут
 .bsl, проверяются все правленые .bsl рабочего дерева.
 
 Перед первым запуском заполнить блок «Настройка под проект» ниже; без настройки скрипт работает
@@ -56,6 +57,7 @@ import difflib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -512,36 +514,71 @@ def имена_в_пустоту(документы):
     return находки
 
 
+def найти_perl():
+    """Возвращает путь к perl: сначала PATH, на Windows - также perl из комплекта Git."""
+    путь = shutil.which("perl")
+    if путь:
+        return путь
+    if os.name == "nt":
+        кандидаты = []
+        git_путь = shutil.which("git")
+        if git_путь:
+            корень_git = os.path.dirname(os.path.dirname(git_путь))
+            кандидаты.append(os.path.join(корень_git, "usr", "bin", "perl.exe"))
+        for переменная in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            база = os.environ.get(переменная)
+            if база:
+                кандидаты.append(os.path.join(база, "Git", "usr", "bin", "perl.exe"))
+                кандидаты.append(os.path.join(база, "Programs", "Git", "usr", "bin", "perl.exe"))
+        for кандидат in кандидаты:
+            if os.path.isfile(кандидат):
+                return кандидат
+    отказ("не найден perl (на Windows нужен perl в PATH или Git for Windows с usr/bin/perl.exe)")
+
+
 def путь_из_хука():
-    """Что проверять по JSON хука: путь правленого `.bsl` от корня рабочего дерева, маска
-    `*.bsl` для правки через `Bash` (путь файла в вызове не назван) или None, если правка
-    `.bsl` не касается.
+    """Что проверять по JSON хука: кортеж (путь, клиент), где путь - правленый `.bsl` от корня
+    рабочего дерева, маска `*.bsl` для правки через оболочку или None, если правка `.bsl` не
+    касается; клиент - 'antigravity' или 'claude'.
 
     Переходит в корень рабочего дерева: проверки зовут скрипты по относительным путям.
     """
     try:
         данные = json.load(sys.stdin)
     except ValueError:
-        return None
-    ввод = данные.get("tool_input") or {}
-    путь = ввод.get("file_path") or ввод.get("path") or ввод.get("target_path") or ""
+        return None, "claude"
+    if not isinstance(данные, dict):
+        return None, "claude"
+    антигравити = "toolCall" in данные
+    клиент = "antigravity" if антигравити else "claude"
+    if антигравити:
+        if данные.get("error"):
+            return None, клиент
+        вызов = данные.get("toolCall") or {}
+        ввод = вызов.get("args") or {}
+        путь = ввод.get("Path") or ввод.get("path") or ввод.get("file_path") or ""
+        команда = ввод.get("CommandLine") or ""
+    else:
+        ввод = данные.get("tool_input") or {}
+        путь = ввод.get("file_path") or ввод.get("path") or ввод.get("target_path") or ""
+        команда = ввод.get("command") or ""
     каталог = данные.get("cwd") or os.getcwd()
     if not путь:
-        # Bash: правка идёт командой (sed, heredoc, скрипт) - файла в вызове нет. Проверяем все
+        # Оболочка: правка идёт командой (sed, heredoc, скрипт) - файла в вызове нет. Проверяем все
         # правленые .bsl рабочего дерева: без этого хук мимо, а правят .bsl чаще всего так.
-        if ".bsl" not in (ввод.get("command") or ""):
-            return None
+        if ".bsl" not in команда:
+            return None, клиент
         if not перейти_в_корень(каталог):
-            return None
-        return "*.bsl"
+            return None, клиент
+        return "*.bsl", клиент
     if not путь.endswith(".bsl"):
-        return None
+        return None, клиент
     if not os.path.isabs(путь):
         путь = os.path.join(каталог, путь)
     корень = перейти_в_корень(os.path.dirname(путь))
     if not корень:
-        return None
-    return os.path.relpath(путь, корень)
+        return None, клиент
+    return os.path.relpath(путь, корень).replace("\\", "/"), клиент
 
 
 def перейти_в_корень(каталог):
@@ -554,21 +591,29 @@ def перейти_в_корень(каталог):
 
 
 def main():
+    for поток in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(поток, "reconfigure"):
+            поток.reconfigure(encoding="utf-8", errors="replace")
     разбор = argparse.ArgumentParser(description="Механические проверки диффа")
     разбор.add_argument("--база", default="HEAD", help="базовый коммит (по умолчанию HEAD)")
     разбор.add_argument("--индекс", action="store_true", help="проверять индекс, а не рабочее дерево")
     разбор.add_argument("--файл", help="проверить один файл (путь от корня рабочего дерева)")
     разбор.add_argument("--хук", action="store_true",
-                        help="хук PostToolUse: путь из JSON на stdin, находки - в stderr с кодом 2")
+                        help="хук PostToolUse: путь из JSON на stdin (Claude Code и Antigravity)")
     разбор.add_argument("--имена", action="store_true",
                         help="сверить имена объектов из документов ДОКУМЕНТЫ_ИМЁН со src")
     разбор.add_argument("--исправить", action="store_true",
                         help="сперва исправить в рабочем дереве BOM, переводы строк и пустые строки")
     аргументы = разбор.parse_args()
+    клиент_хука = "claude"
     if аргументы.хук:
-        аргументы.файл = путь_из_хука()
+        аргументы.файл, клиент_хука = путь_из_хука()
         if not аргументы.файл:
+            if клиент_хука == "antigravity":
+                print("{}")
             sys.exit(0)
+    elif аргументы.файл:
+        аргументы.файл = аргументы.файл.replace("\\", "/")
     if аргументы.исправить and аргументы.индекс:
         отказ("--исправить правит рабочее дерево и с --индекс не сочетается")
     автокрлф_включён = автокрлф()
@@ -601,11 +646,12 @@ def main():
                          аргументы.файл, байты=True) if код_проекта(аргументы.файл) else b"")
     else:
         дифф_кода = git("diff", "-U0", "--no-color", "--no-ext-diff", *область, *пути_кода(), байты=True)
-    проходы = [subprocess.run(["perl", "tools/nested-calls/nested-calls.pl", "--diff"],
+    perl = найти_perl()
+    проходы = [subprocess.run([perl, "tools/nested-calls/nested-calls.pl", "--diff"],
                               input=дифф_кода, capture_output=True)]
     новые_модули = [п for п in новые if код_проекта(п) and п.endswith(".bsl")]
     if новые_модули:
-        проходы.append(subprocess.run(["perl", "tools/nested-calls/nested-calls.pl", *новые_модули],
+        проходы.append(subprocess.run([perl, "tools/nested-calls/nested-calls.pl", *новые_модули],
                                       capture_output=True))
     for проход in проходы:
         if проход.returncode == 2:
@@ -688,6 +734,19 @@ def main():
             вывод.append(f"  ... и ещё {len(строки) - ПРЕДЕЛ}")
     есть = bool(вывод)
     if аргументы.хук:
+        if клиент_хука == "antigravity":
+            if есть:
+                что = "правленых .bsl" if аргументы.файл == "*.bsl" else аргументы.файл
+                сообщение = (
+                    f"Файл сохранён, но diff-check нашёл замечания в {что}:\n"
+                    + "\n".join(вывод)
+                    + "\nИсправь до отчёта; промежуточное состояние незаконченной правки - не находка. "
+                    + "Пустые строки, BOM и переводы строк - одним вызовом --исправить после правок."
+                )
+                print(json.dumps({"overwriteResult": сообщение}, ensure_ascii=False))
+            else:
+                print("{}")
+            sys.exit(0)
         if есть:
             что = "правленых .bsl" if аргументы.файл == "*.bsl" else аргументы.файл
             print(f"diff-check после правки {что}:", file=sys.stderr)

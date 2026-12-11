@@ -25,9 +25,14 @@ EDT работает с codepilot1c - [`codepilot1c-reference.md`](codepilot1c-r
 свой), имя сервера в клиенте - `edtmcp`.
 
 Имя сервера одно на всех машинах: от него зависят имена инструментов (`mcp__edtmcp__*`) в
-`.claude/settings.json` и в запретах агентов цикла этапа. В Codex подключите адрес плагина командой `codex mcp add edtmcp --url http://127.0.0.1:<порт>/mcp`. В Claude Code используйте
+`.claude/settings.json`, в запретах агентов цикла этапа и `ServerName="edtmcp"` в Antigravity. В
+Codex подключите адрес плагина командой `codex mcp add edtmcp --url http://127.0.0.1:<порт>/mcp`. В
+Claude Code используйте
 `claude mcp add --transport http -s local edtmcp http://127.0.0.1:<порт>/mcp` (только этот
-проект, в `.mcp.json` не пишется) или по образцу `.mcp.json.example`.
+проект, в `.mcp.json` не пишется) или по образцу `.mcp.json.example`. В Antigravity добавьте запись
+`"edtmcp": {"url": "http://127.0.0.1:<порт>/mcp"}` в `mcpServers` файла
+`~/.gemini/config/mcp_config.json` (транспорт Streamable HTTP; проверить подключение можно через
+меню `...` -> `MCP Servers`, а вызывать инструменты - через `call_mcp_tool`).
 
 **Установка.** EDT: Справка → Установить новое ПО → сайт `https://ditrixnew.github.io/EDT-MCP/`
 → **EDT MCP Server Feature** → перезапуск. Порт - Настройки → MCP Server → Server Port, затем

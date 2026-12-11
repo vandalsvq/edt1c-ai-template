@@ -1,6 +1,6 @@
 # Промпт первичной инициализации проекта
 
-Этот документ - пошаговая инструкция для **Codex и Claude Code**, как настроить новый проект, созданный из шаблона `edt1c-ai-template`. Используется один раз сразу после клонирования.
+Этот документ - пошаговая инструкция для **Codex, Claude Code и Antigravity**, как настроить новый проект, созданный из шаблона `edt1c-ai-template`. Используется один раз сразу после клонирования.
 
 ## Подготовка пользователя (до запуска агента)
 
@@ -27,7 +27,7 @@
 
    После создания в репозитории появится каталог `<Каталог>.<НазваниеПроекта>/src/Configuration/Configuration.mdo` (или аналогичный для расширения/библиотеки).
 
-3. **Запустите Codex или Claude Code** в корне репозитория и дайте задачу:
+3. **Запустите Codex, Claude Code или Antigravity** в корне репозитория и дайте задачу:
 
    > Выполни инструкцию из `docs/project-init.md`.
 
@@ -105,7 +105,7 @@
 
 Текущий `README.md` - это README шаблона. Спроси у пользователя:
 
-- **Сгенерировать новый README с нуля** под проект (заголовок, описание, ссылки на AGENTS.md / CLAUDE.md / PROJECT.md / specs / docs, краткая инструкция «как разрабатывать»), или
+- **Сгенерировать новый README с нуля** под проект (заголовок, описание, ссылки на AGENTS.md / CLAUDE.md / GEMINI.md / PROJECT.md / specs / docs, краткая инструкция «как разрабатывать»), или
 - **Оставить текущий и адаптировать** (поменять заголовок и описание, остальное оставить как есть).
 
 Сделай выбранное. В обоих случаях:
@@ -127,7 +127,7 @@
   «Раздел для PROJECT.md» (подзаголовки навыков `bsl-check`, `skd-*` и следующие оставь);
   в `.mcp.json.example` имя сервера - `codepilot1c`, порт по умолчанию 8765.
 
-Проверь выбранный сервер в текущем клиенте. Для Codex выполни `codex mcp list`. Для Claude Code:
+Проверь выбранный сервер в текущем клиенте. Для Codex выполни `codex mcp list`. Для Antigravity проверь `~/.gemini/config/mcp_config.json` (или список MCP-серверов в текущей сессии). Для Claude Code:
 
 ```bash
 claude mcp list 2>/dev/null | grep -iE 'edtmcp|codepilot1c'
@@ -145,7 +145,7 @@ claude mcp list 2>/dev/null | grep -iE 'edtmcp|codepilot1c'
     ([`edt-mcp-reference.md`](edt-mcp-reference.md) §1; там же лечение, если плагин после
     установки не поднялся). codepilot1c: `Help → Install New Software`, update site
     `https://ondysss.github.io/codepilot1c-edt/`, пакет «1C Copilot», сервер слушает
-    `http://127.0.0.1:8765/mcp`. В Codex зарегистрировать сервер командой `codex mcp add <имя-сервера> --url http://127.0.0.1:<порт>/mcp`. В Claude Code скопировать `.mcp.json.example` в `.mcp.json` и
+    `http://127.0.0.1:8765/mcp`. В Codex зарегистрировать сервер командой `codex mcp add <имя-сервера> --url http://127.0.0.1:<порт>/mcp`. В Antigravity добавить `"<edtmcp|codepilot1c>": {"url": "http://127.0.0.1:<порт>/mcp"}` в `mcpServers` файла `~/.gemini/config/mcp_config.json` (Streamable HTTP). В Claude Code скопировать `.mcp.json.example` в `.mcp.json` и
     подставить порт, либо `claude mcp add --transport http -s local <edtmcp|codepilot1c> http://127.0.0.1:<порт>/mcp`.
     Дождись подтверждения и проверь повторно.
   - **Отложить.** Сообщи: «Можно подключить позже командой подключения выбранного клиента. Без MCP-сервера
@@ -154,7 +154,7 @@ claude mcp list 2>/dev/null | grep -iE 'edtmcp|codepilot1c'
 
 ### Шаг 5. Skill `bsl-check`
 
-При отказе от опционального навыка в шагах ниже убирай также одноимённый вход из `.agents/skills/`, чтобы Codex предлагал только установленные процедуры.
+При отказе от опционального навыка в шагах ниже убирай также одноимённый вход из `.agents/skills/`, чтобы Codex и Antigravity предлагали только установленные процедуры.
 
 Спроси у пользователя одно из трёх:
 
@@ -178,7 +178,7 @@ claude mcp list 2>/dev/null | grep -iE 'edtmcp|codepilot1c'
    - Скопируй файл: `cp <user-path> <hbk_md>/<X.X.X.X>.hbk`.
    - Запусти разбор: `cd <hbk_md> && python3 process_hbk_complete.py`. Это может занять несколько минут.
    - Проверь, что появился `<hbk_md>/shcntx_ru_v<X.X.X.X>/search-index-ru.json`. Если нет - покажи вывод утилиты и сообщи об ошибке, дальше не двигайся.
-4. **Задать путь для клиента.** В Codex передай `HBK_MD_HOME` в окружение команды проверки по шагу 3 руководства `docs/bsl-check-setup.md` и переходи к пункту 5. В Claude Code задай путь в `.claude/settings.local.json`. `SKILL.md` редактировать не надо - он берёт каталог из переменной `HBK_MD_HOME`. Если `settings.local.json` ещё нет - скопируй из `.example` (см. Шаг 6 ниже). Затем:
+4. **Задать путь для клиента.** В Codex и Antigravity передай `HBK_MD_HOME` в окружение команды проверки по шагу 3 руководства `docs/bsl-check-setup.md` (в Antigravity при доступе к `hbk_md` вне репозитория учти настройку песочницы) и переходи к пункту 5. В Claude Code задай путь в `.claude/settings.local.json`. `SKILL.md` редактировать не надо - он берёт каталог из переменной `HBK_MD_HOME`. Если `settings.local.json` ещё нет - скопируй из `.example` (см. Шаг 6 ниже). Затем:
    - В секции `env` подставь абсолютный путь к каталогу `<hbk_md>`:
 
      ```json
@@ -250,9 +250,10 @@ claude mcp list 2>/dev/null | grep -iE 'edtmcp|codepilot1c'
 - **Нужны** - проверь `python3 --version` (3.9 или новее) и наличие Google Chrome: без него макеты рисуются страницей HTML, но без PNG. Ярлыки `Открыть макеты.cmd` / `Открыть макеты.command` в `tools/form-mockup/` - для аналитика без терминала.
 - **Не нужны** - удали `tools/form-mockup/`, `.claude/skills/form-mockup/`, раздел «Skill `form-mockup`» из `PROJECT.md` и строки дерева в `README.md`.
 
-### Шаг 6. Локальные permissions Claude Code
+### Шаг 6. Локальные permissions Claude Code и плагин Antigravity
 
-Если настраивается только Codex, переходи к шагу 7. Для Claude Code, если `.claude/settings.local.json` отсутствует - скопируй из `.claude/settings.local.json.example`. Если шаг 5.A уже создал/изменил файл - пропусти.
+- **Claude Code.** Если `.claude/settings.local.json` отсутствует - скопируй из `.claude/settings.local.json.example`. Если шаг 5.A уже создал/изменил файл - пропусти. Если настраиваются только Codex или Antigravity - пропусти этот пункт.
+- **Antigravity.** Проверь `GEMINI.md` (убедись, что формат заголовка чата и архивация при `close-task` подходят проекту) и задай уникальное имя плагина в `.agents/plugins/edt1c-stage/plugin.json` (поле `name` делит глобальное пространство имён Antigravity: смени `edt1c-stage` на `<prefix>-stage` или слаг проекта, а при переименовании каталога обнови ссылку в `GEMINI.md` и `.agents/skills/stage/SKILL.md`). Если Antigravity в проекте не используется, эти файлы можно оставить без изменений или удалить по желанию владельца.
 
 ### Шаг 7. Чистка примеров `planning/`
 
@@ -272,7 +273,7 @@ claude mcp list 2>/dev/null | grep -iE 'edtmcp|codepilot1c'
 - **Да** - выполни:
 
   ```bash
-  git add PROJECT.md AGENTS.md CLAUDE.md .agents/skills/ .codex/agents/ README.md licenses/ docs/ specs/ planning/ .claude/skills/ .claude/settings.json .claude/settings.local.json.example .gitignore <EDT-каталог>/
+  git add PROJECT.md AGENTS.md CLAUDE.md GEMINI.md .agents/ .codex/agents/ README.md licenses/ docs/ specs/ planning/ .claude/skills/ .claude/agents/ .claude/settings.json .claude/settings.local.json.example .gitignore <EDT-каталог>/
   git commit -m "init: настройка проекта <ИмяПроекта>"
   ```
 

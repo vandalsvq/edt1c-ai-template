@@ -22,7 +22,7 @@ description: Отправить правки переносимых файлов
    - `docs/edt-mcp-reference.md`, `docs/codepilot1c-reference.md`, `docs/model-selection.md`, `docs/bsl-check-setup.md`, `docs/yaxunit-bootstrap.md`
    - **вызовы MCP** в ролях, скиллах и `docs/` шаблона - EDT-MCP. Проект на EDT-MCP поднимает их как есть; проект на codepilot1c поднимает правку без замены вызовов на codepilot1c (шаблон на них не переписывается), а свою находку о codepilot1c - в `docs/codepilot1c-reference.md`, в том числе в таблицу «Соответствие EDT-MCP»
    - `docs/skd-mxl-toolkit.md`, `docs/common-pictures.md`, `docs/stage-cycle.md`, `docs/form-layout-rules.md`
-   - `.claude/skills/` - **кроме** `skd-*` и `mxl-*`; `.claude/agents/`, `.agents/skills/`, `.codex/agents/`
+   - `.claude/skills/` - **кроме** `skd-*` и `mxl-*`; `.claude/agents/`, `.agents/skills/`, `.agents/plugins/edt1c-stage/`, `.codex/agents/`
    - `tools/` - проходы по правилам: `nested-calls/` (вложенные вызовы и его набор примеров),
      `diff-check/` (механика диффа одним проходом; блок «Настройка под проект» в шапке -
      проектный, не затирать), `usage/` (замер расхода этапа), `form-audit/` (аудит форм) и
@@ -35,12 +35,12 @@ description: Отправить правки переносимых файлов
    - `specs/_template/`, `specs/README.md`, `planning/README.md`
    - `.gitattributes`, `.mcp.json.example`
 
-   **Не поднимать никогда:** `PROJECT.md`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `.claude/settings*`, `.gitignore`, `planning/examples/`, `specs/<prefix>-*/`, `docs/project-init.md`, любые проектные docs (справочники модулей проекта, памятки стенда) - это проектное или одноразовое. Код продукта проекта (модули, формы, запросы, в том числе закрытые) - никогда, см. «Лицензия» выше. Навыки `skd-*` и `mxl-*` - вендоренная копия стороннего проекта: правки в них поднимаются не в шаблон, а в апстрим [cc-1c-skills](https://github.com/Nikolay-Shirokov/cc-1c-skills); в шаблон возвращается только адаптация под EDT (шапка `SKILL.md`, `docs/skd-mxl-toolkit.md`).
+   **Не поднимать никогда:** `PROJECT.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `README.md`, `.claude/settings*`, `.gitignore`, `planning/examples/`, `specs/<prefix>-*/`, `docs/project-init.md`, любые проектные docs (справочники модулей проекта, памятки стенда) - это проектное или одноразовое. Код продукта проекта (модули, формы, запросы, в том числе закрытые) - никогда, см. «Лицензия» выше. Навыки `skd-*` и `mxl-*` - вендоренная копия стороннего проекта: правки в них поднимаются не в шаблон, а в апстрим [cc-1c-skills](https://github.com/Nikolay-Shirokov/cc-1c-skills); в шаблон возвращается только адаптация под EDT (шапка `SKILL.md`, `docs/skd-mxl-toolkit.md`).
 
 4. **Обратная генерализация.** Прочитай из `PROJECT.md` проекта префикс объектов и имя EDT-проекта. Перед сравнением и копированием в каждом файле замени:
    - префикс проекта → `prj_`
    - имя EDT-проекта → `<Каталог.Имя>`, имя хост-проекта → `<ХостПроект>`
-   - если цикл этапа заведён в проекте под своими именами - скилл и агенты к именам шаблона: `stage`, `stage-executor`, `stage-reviewer`, `stage-tester`, `stage-form-designer` (файлы и ссылки на них); скрипты проекта - к `tools/<имя>/<имя>.py` (`diff-check`, `usage`, `form-audit`), проектные константы - в их блок «Настройка под проект»
+   - если цикл этапа заведён в проекте под своими именами - скилл, агенты и плагин Antigravity к именам шаблона: `stage`, `stage-executor`, `stage-reviewer`, `stage-tester`, `stage-form-designer`, `.agents/plugins/edt1c-stage/` (файлы, `plugin.json` и ссылки на них); скрипты проекта - к `tools/<имя>/<имя>.py` (`diff-check`, `usage`, `form-audit`), проектные константы - в их блок «Настройка под проект»
 
    Это механика. Дальше - **смысловая чистка, её делать глазами, а не sed**:
    - имена объектов проекта в примерах (`prj_Исполнитель`, `prj_Схема`) - оставлять можно, если пример читается без знания проекта; иначе заменить на нейтральные;
