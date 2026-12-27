@@ -1,0 +1,806 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "metadata-block.schema.json",
+  "title": "Описание учётного блока метаданных 1С",
+  "description": "Единое описание объектов метаданных задачи (specs/<prefix>-<N>/метаданные.json): состав, статусы, явные проектные решения, движения документов и источники отчётов. Имена видов, свойств и значений - как в EDT (.mdo и edtmcp); свойства без прямой пары в платформе - в реестре x-platform. Справочник - docs/metadata-block-format.md, русские названия - dictionary-ru.json.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "block": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Название учётного блока задачи"
+    },
+    "task": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Идентификатор задачи трекера (например, prj-123)"
+    },
+    "purpose": {
+      "type": "string",
+      "description": "Назначение блока целиком - одной-двумя фразами"
+    },
+    "subsystems": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/subsystemFqn" },
+      "description": "Подсистемы блока по умолчанию"
+    },
+    "note": {
+      "type": "string",
+      "description": "Общее примечание для ТЗ и ревьюера"
+    },
+    "objects": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Объекты блока: ключ - английский FQN EDT (Catalog.Склады, Document.ПоступлениеТоваров)",
+      "patternProperties": {
+        "^Catalog\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/Catalog" },
+        "^Enum\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/Enum" },
+        "^ChartOfCharacteristicTypes\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/ChartOfCharacteristicTypes" },
+        "^DefinedType\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/DefinedType" },
+        "^Constant\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/Constant" },
+        "^Document\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/Document" },
+        "^DocumentJournal\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/DocumentJournal" },
+        "^AccumulationRegister\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/AccumulationRegister" },
+        "^InformationRegister\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/InformationRegister" },
+        "^Report\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/Report" },
+        "^DataProcessor\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/DataProcessor" },
+        "^ChartOfAccounts\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/ChartOfAccounts" },
+        "^AccountingRegister\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/AccountingRegister" },
+        "^ChartOfCalculationTypes\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/ChartOfCalculationTypes" },
+        "^CalculationRegister\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/CalculationRegister" },
+        "^BusinessProcess\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/BusinessProcess" },
+        "^Task\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$": { "$ref": "#/$defs/Task" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": ["version", "block", "objects"],
+  "additionalProperties": false,
+  "x-platform": {
+    "model": {
+      "version": "версия формата описания блока",
+      "block": "название учётного блока задачи",
+      "task": "идентификатор задачи трекера",
+      "status": "статус объекта или члена в задаче (existing, new, changed, deprecated; у члена - existing, new, added, changed, removed)",
+      "purpose": "проектное назначение объекта, реквизита, измерения или ресурса - сверяется ревьюером с правилами и попадает в ТЗ",
+      "note": "примечание для ТЗ, обоснование решения или ссылка на правило (например, std 603, условие проверки заполнения)",
+      "renamedFrom": "прежнее имя объекта или члена при переименовании",
+      "analyticsKey": "признак справочника-ключа аналитики; позволяет проверке выявлять дублирование полей ключа в измерениях регистра",
+      "keyFields": "состав полей (имён или FQN), которые сворачивает справочник-ключ аналитики",
+      "keyIndexRegister": "регистр сведений-индекс, обеспечивающий уникальность ключа аналитики",
+      "unit": "единица измерения и знак числового ресурса регистра (для ревью и ТЗ)",
+      "rows": "источник строк движения документа (header, имя табличной части или список табличных частей)",
+      "condition": "условие формирования движений документа по регистру",
+      "control": "режим контроля остатков при проведении документа (none, balance, custom)",
+      "fields": "отображение полей регистра в источники данных документа или формулы расчёта (с префиксом '= ')",
+      "sources": "источники данных отчёта (объекты и виртуальные таблицы) для проверки графа «регистр -> читатель»",
+      "variants": "варианты отчёта для ТЗ и ревью",
+      "parameters": "параметры отчёта (СКД) для ТЗ",
+      "filters": "основные отборы отчёта для ТЗ",
+      "audience": "кто смотрит отчёт (роли или группы пользователей)",
+      "mockup": "относительный путь к файлу макета формы задачи (например, формы/поступление.json)"
+    },
+    "indirect": {
+      "objects": "словарь объектов метаданных конфигурации по английскому FQN (<Вид>.<Имя>)",
+      "type": "описание типа значения (в .mdo - <type><types>); составной тип задаётся массивом строк",
+      "length": "длина строки из StringQualifiers (0 - неограниченная)",
+      "allowedLength": "допустимая длина строки из StringQualifiers (Variable или Fixed)",
+      "digits": "разрядность числа из NumberQualifiers (precision в .mdo)",
+      "fractionDigits": "дробная часть числа из NumberQualifiers (scale в .mdo)",
+      "nonNegative": "признак неотрицательности числа из NumberQualifiers",
+      "dateFractions": "части даты из DateQualifiers (Date, Time, DateTime)",
+      "columns": "реквизиты табличной части (в .mdo - attributes внутри tabularSections) и колонки журнала документов",
+      "registerRecords": "в .mdo документа - список FQN регистров; здесь - структурированный список движений с видом движения, источником строк, контролем и полями",
+      "forms": "формы объекта с указанием основной формы (defaultObjectForm / defaultListForm / ...) и ссылкой на макет",
+      "subsystems": "в 1С состав хранится в подсистеме (Subsystem.content); здесь указывается на объекте или блоке для ТЗ и создания через MCP",
+      "roles": "в 1С права хранятся в объекте Role (Rights.xml); здесь указывается кратко на объекте для ТЗ и настройки ролей",
+      "routePoints": "точки маршрута бизнес-процесса (в .mdo - схема Flowchart.fc)"
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "fqn": {
+      "type": "string",
+      "pattern": "^(Catalog|Enum|ChartOfCharacteristicTypes|DefinedType|Constant|Document|DocumentJournal|AccumulationRegister|InformationRegister|Report|DataProcessor|ChartOfAccounts|AccountingRegister|ChartOfCalculationTypes|CalculationRegister|BusinessProcess|Task|ExchangePlan|CommonAttribute|SettingsStorage|Subsystem|Role|FunctionalOption|EventSubscription|SessionParameter)\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+    },
+    "subsystemFqn": {
+      "type": "string",
+      "pattern": "^Subsystem\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*(\\.Subsystem\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*)*$"
+    },
+    "roleFqn": {
+      "type": "string",
+      "pattern": "^Role\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+    },
+    "registerFqn": {
+      "type": "string",
+      "pattern": "^(AccumulationRegister|InformationRegister|AccountingRegister|CalculationRegister)\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+    },
+    "sourceObjectFqn": {
+      "type": "string",
+      "pattern": "^(Catalog|Document|AccumulationRegister|InformationRegister|AccountingRegister|CalculationRegister|ChartOfCharacteristicTypes|ChartOfAccounts|ChartOfCalculationTypes|ExchangePlan|BusinessProcess|Task|DocumentJournal|Constant)\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*(\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*)?$"
+    },
+    "valueTypeToken": {
+      "type": "string",
+      "pattern": "^(String|Number|Date|Boolean|ValueStorage|UUID|AnyRef|CatalogRef|DocumentRef|EnumRef|(CatalogRef|DocumentRef|EnumRef|ChartOfCharacteristicTypesRef|ChartOfAccountsRef|ChartOfCalculationTypesRef|ExchangePlanRef|BusinessProcessRef|TaskRef|BusinessProcessRoutePointRef|DefinedType|Characteristic)\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*)$"
+    },
+    "valueType": {
+      "oneOf": [
+        { "$ref": "#/$defs/valueTypeToken" },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/valueTypeToken" }
+        }
+      ],
+      "description": "Тип значения в терминах EDT: примитив (String, Number, Date, Boolean, ValueStorage, UUID), ссылка (CatalogRef.Имя, DocumentRef.Имя, EnumRef.Имя, ...), определяемый тип (DefinedType.Имя), характеристика (Characteristic.Имя) или составной тип массивом"
+    },
+    "typeQualifiers": {
+      "properties": {
+        "type": { "$ref": "#/$defs/valueType" },
+        "length": { "$ref": "#/$defs/size" },
+        "allowedLength": { "enum": ["Variable", "Fixed"] },
+        "digits": { "type": "integer", "minimum": 1, "maximum": 38 },
+        "fractionDigits": { "type": "integer", "minimum": 0, "maximum": 38 },
+        "nonNegative": { "type": "boolean" },
+        "dateFractions": { "enum": ["Date", "Time", "DateTime"] }
+      }
+    },
+    "objectStatus": {
+      "enum": ["existing", "new", "changed", "deprecated"]
+    },
+    "memberStatus": {
+      "enum": ["existing", "new", "added", "changed", "removed"]
+    },
+    "fillChecking": {
+      "enum": ["DontCheck", "ShowError"]
+    },
+    "indexing": {
+      "enum": ["DontIndex", "Index", "IndexWithAdditionalOrder"]
+    },
+    "registerIndexing": {
+      "enum": ["DontIndex", "Index"]
+    },
+    "fullTextSearch": {
+      "enum": ["Use", "DontUse"]
+    },
+    "createOnInput": {
+      "enum": ["Auto", "Use", "DontUse"]
+    },
+    "choiceMode": {
+      "enum": ["FromForm", "QuickChoice", "BothWays"]
+    },
+    "editType": {
+      "enum": ["InDialog", "InList", "BothWays"]
+    },
+    "predefinedDataUpdate": {
+      "enum": ["Auto", "AutoUpdate", "DontAutoUpdate"]
+    },
+    "roleAccess": {
+      "type": "object",
+      "properties": {
+        "role": { "$ref": "#/$defs/roleFqn" },
+        "rights": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "Read", "Insert", "Update", "Delete", "Posting", "UndoPosting",
+              "View", "InteractiveInsert", "Edit", "InteractiveDelete",
+              "InteractiveSetDeletionMark", "InteractiveClearDeletionMark",
+              "InteractiveDeleteMarked", "InteractivePosting", "InteractivePostingRegular",
+              "InteractiveUndoPosting", "InteractiveChangeOfPosted",
+              "InputByString", "Use", "TotalsControl", "Start", "InteractiveStart",
+              "Execute", "InteractiveExecute", "InteractiveActivate"
+            ]
+          }
+        },
+        "rls": { "type": "string" },
+        "note": { "type": "string" }
+      },
+      "required": ["role", "rights"],
+      "additionalProperties": false
+    },
+    "formRef": {
+      "type": "object",
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "formKind": {
+          "enum": [
+            "ObjectForm", "ItemForm", "FolderForm", "DocumentForm",
+            "ListForm", "ChoiceForm", "FolderChoiceForm", "RecordForm",
+            "ReportForm", "DataProcessorForm", "SettingsForm", "VariantForm"
+          ]
+        },
+        "default": { "type": "boolean" },
+        "mockup": { "type": "string" },
+        "status": { "$ref": "#/$defs/memberStatus" },
+        "note": { "type": "string" }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "objectBase": {
+      "properties": {
+        "status": { "$ref": "#/$defs/objectStatus" },
+        "synonym": { "type": "string" },
+        "comment": { "type": "string" },
+        "purpose": { "type": "string" },
+        "note": { "type": "string" },
+        "renamedFrom": { "$ref": "#/$defs/name" },
+        "subsystems": { "type": "array", "items": { "$ref": "#/$defs/subsystemFqn" } },
+        "roles": { "type": "array", "items": { "$ref": "#/$defs/roleAccess" } },
+        "forms": { "type": "array", "items": { "$ref": "#/$defs/formRef" } },
+        "useStandardCommands": { "type": "boolean" },
+        "fullTextSearch": { "$ref": "#/$defs/fullTextSearch" },
+        "dataLockControlMode": { "enum": ["Automatic", "Managed"] }
+      },
+      "required": ["status"]
+    },
+    "memberBase": {
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "synonym": { "type": "string" },
+        "status": { "$ref": "#/$defs/memberStatus" },
+        "renamedFrom": { "$ref": "#/$defs/name" },
+        "purpose": { "type": "string" },
+        "note": { "type": "string" }
+      },
+      "required": ["name"]
+    },
+    "attribute": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/memberBase" },
+        { "$ref": "#/$defs/typeQualifiers" }
+      ],
+      "properties": {
+        "fillChecking": { "$ref": "#/$defs/fillChecking" },
+        "indexing": { "$ref": "#/$defs/indexing" },
+        "fillValue": { "type": ["string", "number", "boolean"] },
+        "fullTextSearch": { "$ref": "#/$defs/fullTextSearch" },
+        "use": { "enum": ["ForItem", "ForFolder", "ForFolderAndItem"] }
+      },
+      "unevaluatedProperties": false
+    },
+    "tabularSection": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/memberBase" }],
+      "properties": {
+        "fillChecking": { "$ref": "#/$defs/fillChecking" },
+        "columns": { "type": "array", "items": { "$ref": "#/$defs/attribute" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "enumValue": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/memberBase" }],
+      "unevaluatedProperties": false
+    },
+    "predefinedItem": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/memberBase" },
+        { "$ref": "#/$defs/typeQualifiers" }
+      ],
+      "properties": {
+        "description": { "type": "string" },
+        "code": { "type": ["string", "integer"] },
+        "isFolder": { "type": "boolean" },
+        "parent": { "$ref": "#/$defs/name" },
+        "accountType": { "enum": ["Active", "Passive", "ActivePassive"] },
+        "offBalance": { "type": "boolean" },
+        "order": { "type": "string" },
+        "accountingFlags": { "type": "array", "items": { "type": "string" } },
+        "extDimensionTypes": { "type": "array", "items": { "type": "string" } },
+        "actionPeriodIsBase": { "type": "boolean" },
+        "base": { "type": "array", "items": { "type": "string" } },
+        "displaced": { "type": "array", "items": { "type": "string" } },
+        "leading": { "type": "array", "items": { "type": "string" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "accumulationDimension": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/memberBase" },
+        { "$ref": "#/$defs/typeQualifiers" }
+      ],
+      "properties": {
+        "useInTotals": { "type": "boolean" },
+        "denyIncompleteValues": { "type": "boolean" },
+        "indexing": { "$ref": "#/$defs/registerIndexing" },
+        "fillChecking": { "$ref": "#/$defs/fillChecking" }
+      },
+      "unevaluatedProperties": false
+    },
+    "accumulationResource": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/memberBase" },
+        { "$ref": "#/$defs/typeQualifiers" }
+      ],
+      "properties": {
+        "fillChecking": { "$ref": "#/$defs/fillChecking" },
+        "unit": { "type": "string" }
+      },
+      "unevaluatedProperties": false
+    },
+    "informationDimension": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/memberBase" },
+        { "$ref": "#/$defs/typeQualifiers" }
+      ],
+      "properties": {
+        "master": { "type": "boolean" },
+        "mainFilter": { "type": "boolean" },
+        "denyIncompleteValues": { "type": "boolean" },
+        "indexing": { "$ref": "#/$defs/registerIndexing" },
+        "fillChecking": { "$ref": "#/$defs/fillChecking" }
+      },
+      "unevaluatedProperties": false
+    },
+    "informationResource": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/memberBase" },
+        { "$ref": "#/$defs/typeQualifiers" }
+      ],
+      "properties": {
+        "fillChecking": { "$ref": "#/$defs/fillChecking" },
+        "indexing": { "$ref": "#/$defs/registerIndexing" }
+      },
+      "unevaluatedProperties": false
+    },
+    "registerAttribute": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/memberBase" },
+        { "$ref": "#/$defs/typeQualifiers" }
+      ],
+      "properties": {
+        "fillChecking": { "$ref": "#/$defs/fillChecking" },
+        "indexing": { "$ref": "#/$defs/registerIndexing" }
+      },
+      "unevaluatedProperties": false
+    },
+    "accountingDimension": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/memberBase" },
+        { "$ref": "#/$defs/typeQualifiers" }
+      ],
+      "properties": {
+        "balance": { "type": "boolean" },
+        "accountingFlag": { "type": "string" },
+        "denyIncompleteValues": { "type": "boolean" },
+        "indexing": { "$ref": "#/$defs/registerIndexing" },
+        "fillChecking": { "$ref": "#/$defs/fillChecking" }
+      },
+      "unevaluatedProperties": false
+    },
+    "accountingResource": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/memberBase" },
+        { "$ref": "#/$defs/typeQualifiers" }
+      ],
+      "properties": {
+        "balance": { "type": "boolean" },
+        "accountingFlag": { "type": "string" },
+        "extDimensionAccountingFlag": { "type": "string" },
+        "fillChecking": { "$ref": "#/$defs/fillChecking" },
+        "unit": { "type": "string" }
+      },
+      "unevaluatedProperties": false
+    },
+    "registerRecord": {
+      "type": "object",
+      "properties": {
+        "register": { "$ref": "#/$defs/registerFqn" },
+        "status": { "$ref": "#/$defs/memberStatus" },
+        "recordType": { "enum": ["Receipt", "Expense"] },
+        "rows": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+          ]
+        },
+        "condition": { "type": "string" },
+        "control": { "enum": ["none", "balance", "custom"] },
+        "fields": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "note": { "type": "string" }
+      },
+      "required": ["register"],
+      "additionalProperties": false
+    },
+    "journalColumn": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/memberBase" }],
+      "properties": {
+        "indexing": { "$ref": "#/$defs/registerIndexing" },
+        "references": { "type": "array", "items": { "type": "string" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "reportSource": {
+      "type": "object",
+      "properties": {
+        "object": { "$ref": "#/$defs/sourceObjectFqn" },
+        "table": {
+          "enum": [
+            "Balance", "Turnovers", "BalanceAndTurnovers",
+            "SliceLast", "SliceFirst",
+            "Records", "RecordsWithExtDimensions", "ExtDimensions", "DrCrTurnovers",
+            "ActualActionPeriod", "BaseData", "ScheduleData"
+          ]
+        },
+        "note": { "type": "string" }
+      },
+      "required": ["object"],
+      "additionalProperties": false
+    },
+    "reportVariant": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "presentation": { "type": "string" },
+            "purpose": { "type": "string" },
+            "status": { "$ref": "#/$defs/memberStatus" },
+            "note": { "type": "string" }
+          },
+          "required": ["name"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "reportParameter": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "allOf": [
+            { "$ref": "#/$defs/memberBase" },
+            { "$ref": "#/$defs/typeQualifiers" }
+          ],
+          "properties": {
+            "required": { "type": "boolean" }
+          },
+          "unevaluatedProperties": false
+        }
+      ]
+    },
+    "Catalog": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "hierarchical": { "type": "boolean" },
+        "hierarchyType": { "enum": ["HierarchyFoldersAndItems", "HierarchyOfItems"] },
+        "limitLevelCount": { "type": "boolean" },
+        "levelCount": { "type": "integer", "minimum": 1 },
+        "foldersOnTop": { "type": "boolean" },
+        "owners": { "type": "array", "items": { "$ref": "#/$defs/fqn" } },
+        "subordinationUse": { "enum": ["ToItems", "ToFolders", "ToFoldersAndItems"] },
+        "codeLength": { "$ref": "#/$defs/size" },
+        "codeType": { "enum": ["String", "Number"] },
+        "codeAllowedLength": { "enum": ["Variable", "Fixed"] },
+        "codeSeries": { "enum": ["WholeCatalog", "WithinSubordination", "WithinOwnerSubordination"] },
+        "checkUnique": { "type": "boolean" },
+        "autonumbering": { "type": "boolean" },
+        "descriptionLength": { "$ref": "#/$defs/size" },
+        "defaultPresentation": { "enum": ["AsDescription", "AsCode"] },
+        "quickChoice": { "type": "boolean" },
+        "createOnInput": { "$ref": "#/$defs/createOnInput" },
+        "choiceMode": { "$ref": "#/$defs/choiceMode" },
+        "editType": { "$ref": "#/$defs/editType" },
+        "predefinedDataUpdate": { "$ref": "#/$defs/predefinedDataUpdate" },
+        "analyticsKey": { "type": "boolean" },
+        "keyFields": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "keyIndexRegister": {
+          "type": "string",
+          "pattern": "^InformationRegister\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+        },
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/attribute" } },
+        "tabularSections": { "type": "array", "items": { "$ref": "#/$defs/tabularSection" } },
+        "predefined": { "type": "array", "items": { "$ref": "#/$defs/predefinedItem" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "Enum": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "quickChoice": { "type": "boolean" },
+        "choiceMode": { "$ref": "#/$defs/choiceMode" },
+        "enumValues": { "type": "array", "items": { "$ref": "#/$defs/enumValue" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "ChartOfCharacteristicTypes": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/objectBase" },
+        { "$ref": "#/$defs/typeQualifiers" }
+      ],
+      "properties": {
+        "hierarchical": { "type": "boolean" },
+        "foldersOnTop": { "type": "boolean" },
+        "codeLength": { "$ref": "#/$defs/size" },
+        "codeType": { "enum": ["String", "Number"] },
+        "codeAllowedLength": { "enum": ["Variable", "Fixed"] },
+        "descriptionLength": { "$ref": "#/$defs/size" },
+        "checkUnique": { "type": "boolean" },
+        "autonumbering": { "type": "boolean" },
+        "defaultPresentation": { "enum": ["AsDescription", "AsCode"] },
+        "quickChoice": { "type": "boolean" },
+        "createOnInput": { "$ref": "#/$defs/createOnInput" },
+        "choiceMode": { "$ref": "#/$defs/choiceMode" },
+        "predefinedDataUpdate": { "$ref": "#/$defs/predefinedDataUpdate" },
+        "characteristicExtValues": {
+          "type": "string",
+          "pattern": "^Catalog\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+        },
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/attribute" } },
+        "tabularSections": { "type": "array", "items": { "$ref": "#/$defs/tabularSection" } },
+        "predefined": { "type": "array", "items": { "$ref": "#/$defs/predefinedItem" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "DefinedType": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/objectBase" },
+        { "$ref": "#/$defs/typeQualifiers" }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Constant": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/objectBase" },
+        { "$ref": "#/$defs/typeQualifiers" }
+      ],
+      "properties": {
+        "fillChecking": { "$ref": "#/$defs/fillChecking" }
+      },
+      "unevaluatedProperties": false
+    },
+    "Document": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "numberType": { "enum": ["String", "Number"] },
+        "numberLength": { "$ref": "#/$defs/size" },
+        "numberAllowedLength": { "enum": ["Variable", "Fixed"] },
+        "numberPeriodicity": { "enum": ["Nonperiodical", "Year", "Quarter", "Month", "Day"] },
+        "checkUnique": { "type": "boolean" },
+        "autonumbering": { "type": "boolean" },
+        "posting": { "enum": ["Allow", "Deny"] },
+        "realTimePosting": { "enum": ["Allow", "Deny"] },
+        "registerRecordsDeletion": { "enum": ["AutoDelete", "AutoDeleteOnUnpost", "AutoDeleteOff"] },
+        "registerRecordsWritingOnPost": { "enum": ["WriteModified", "WriteSelected"] },
+        "postInPrivilegedMode": { "type": "boolean" },
+        "unpostInPrivilegedMode": { "type": "boolean" },
+        "basedOn": { "type": "array", "items": { "$ref": "#/$defs/fqn" } },
+        "inputByString": { "type": "array", "items": { "type": "string" } },
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/attribute" } },
+        "tabularSections": { "type": "array", "items": { "$ref": "#/$defs/tabularSection" } },
+        "registerRecords": { "type": "array", "items": { "$ref": "#/$defs/registerRecord" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "DocumentJournal": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "registeredDocuments": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^Document\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+          }
+        },
+        "columns": { "type": "array", "items": { "$ref": "#/$defs/journalColumn" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "AccumulationRegister": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "registerType": { "enum": ["Balance", "Turnovers"] },
+        "enableTotalsSplitting": { "type": "boolean" },
+        "dimensions": { "type": "array", "items": { "$ref": "#/$defs/accumulationDimension" } },
+        "resources": { "type": "array", "items": { "$ref": "#/$defs/accumulationResource" } },
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/registerAttribute" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "InformationRegister": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "informationRegisterPeriodicity": {
+          "enum": ["Nonperiodical", "Second", "Day", "Month", "Quarter", "Year", "RecorderPosition"]
+        },
+        "writeMode": { "enum": ["Independent", "RecorderSubordinate"] },
+        "mainFilterOnPeriod": { "type": "boolean" },
+        "enableTotalsSliceFirst": { "type": "boolean" },
+        "enableTotalsSliceLast": { "type": "boolean" },
+        "dimensions": { "type": "array", "items": { "$ref": "#/$defs/informationDimension" } },
+        "resources": { "type": "array", "items": { "$ref": "#/$defs/informationResource" } },
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/registerAttribute" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "Report": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "mainDataCompositionSchema": { "type": "string" },
+        "variantsStorage": {
+          "type": "string",
+          "pattern": "^SettingsStorage\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+        },
+        "audience": { "type": "string" },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/reportSource" } },
+        "variants": { "type": "array", "items": { "$ref": "#/$defs/reportVariant" } },
+        "parameters": { "type": "array", "items": { "$ref": "#/$defs/reportParameter" } },
+        "filters": { "type": "array", "items": { "type": "string" } },
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/attribute" } },
+        "tabularSections": { "type": "array", "items": { "$ref": "#/$defs/tabularSection" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "DataProcessor": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/attribute" } },
+        "tabularSections": { "type": "array", "items": { "$ref": "#/$defs/tabularSection" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "ChartOfAccounts": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "extDimensionTypes": {
+          "type": "string",
+          "pattern": "^ChartOfCharacteristicTypes\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+        },
+        "maxExtDimensionCount": { "$ref": "#/$defs/size" },
+        "codeMask": { "type": "string" },
+        "codeLength": { "$ref": "#/$defs/size" },
+        "descriptionLength": { "$ref": "#/$defs/size" },
+        "autoOrderByCode": { "type": "boolean" },
+        "orderLength": { "$ref": "#/$defs/size" },
+        "checkUnique": { "type": "boolean" },
+        "accountingFlags": { "type": "array", "items": { "$ref": "#/$defs/memberBase" } },
+        "extDimensionAccountingFlags": { "type": "array", "items": { "$ref": "#/$defs/memberBase" } },
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/attribute" } },
+        "tabularSections": { "type": "array", "items": { "$ref": "#/$defs/tabularSection" } },
+        "predefined": { "type": "array", "items": { "$ref": "#/$defs/predefinedItem" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "AccountingRegister": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "chartOfAccounts": {
+          "type": "string",
+          "pattern": "^ChartOfAccounts\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+        },
+        "correspondence": { "type": "boolean" },
+        "periodAdjustmentLength": { "$ref": "#/$defs/size" },
+        "enableTotalsSplitting": { "type": "boolean" },
+        "dimensions": { "type": "array", "items": { "$ref": "#/$defs/accountingDimension" } },
+        "resources": { "type": "array", "items": { "$ref": "#/$defs/accountingResource" } },
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/registerAttribute" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "ChartOfCalculationTypes": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "dependenceOnCalculationTypes": { "enum": ["NotUsed", "OnActionPeriod", "OnRegistrationPeriod"] },
+        "actionPeriodUse": { "type": "boolean" },
+        "baseCalculationTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^ChartOfCalculationTypes\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+          }
+        },
+        "codeLength": { "$ref": "#/$defs/size" },
+        "descriptionLength": { "$ref": "#/$defs/size" },
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/attribute" } },
+        "tabularSections": { "type": "array", "items": { "$ref": "#/$defs/tabularSection" } },
+        "predefined": { "type": "array", "items": { "$ref": "#/$defs/predefinedItem" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "CalculationRegister": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "chartOfCalculationTypes": {
+          "type": "string",
+          "pattern": "^ChartOfCalculationTypes\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+        },
+        "periodicity": { "enum": ["Day", "Month", "Quarter", "Year"] },
+        "actionPeriod": { "type": "boolean" },
+        "basePeriod": { "type": "boolean" },
+        "schedule": {
+          "type": "string",
+          "pattern": "^InformationRegister\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+        },
+        "scheduleValue": { "type": "string" },
+        "scheduleDate": { "type": "string" },
+        "dimensions": { "type": "array", "items": { "$ref": "#/$defs/registerAttribute" } },
+        "resources": { "type": "array", "items": { "$ref": "#/$defs/accumulationResource" } },
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/registerAttribute" } },
+        "recalculations": { "type": "array", "items": { "$ref": "#/$defs/memberBase" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "BusinessProcess": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "task": {
+          "type": "string",
+          "pattern": "^Task\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+        },
+        "createTaskInPrivilegedMode": { "type": "boolean" },
+        "numberType": { "enum": ["String", "Number"] },
+        "numberLength": { "$ref": "#/$defs/size" },
+        "numberPeriodicity": { "enum": ["Nonperiodical", "Year", "Quarter", "Month", "Day"] },
+        "checkUnique": { "type": "boolean" },
+        "autonumbering": { "type": "boolean" },
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/attribute" } },
+        "tabularSections": { "type": "array", "items": { "$ref": "#/$defs/tabularSection" } },
+        "routePoints": { "type": "array", "items": { "$ref": "#/$defs/memberBase" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "Task": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/objectBase" }],
+      "properties": {
+        "addressing": {
+          "type": "string",
+          "pattern": "^InformationRegister\\.[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*$"
+        },
+        "mainAddressingAttribute": { "type": "string" },
+        "currentPerformer": { "type": "string" },
+        "numberType": { "enum": ["String", "Number"] },
+        "numberLength": { "$ref": "#/$defs/size" },
+        "descriptionLength": { "$ref": "#/$defs/size" },
+        "checkUnique": { "type": "boolean" },
+        "autonumbering": { "type": "boolean" },
+        "addressingAttributes": { "type": "array", "items": { "$ref": "#/$defs/attribute" } },
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/attribute" } },
+        "tabularSections": { "type": "array", "items": { "$ref": "#/$defs/tabularSection" } }
+      },
+      "unevaluatedProperties": false
+    }
+  }
+}
