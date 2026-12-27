@@ -1,0 +1,6 @@
+{
+  "name": "chat-manager",
+  "displayName": "Chat Manager",
+  "version": "1.0.0",
+  "description": "Кроссплатформенный CLI ag-chat и правила для создания, переименования, архивирования и просмотра локальных чатов Antigravity через ConversationService."
+}
