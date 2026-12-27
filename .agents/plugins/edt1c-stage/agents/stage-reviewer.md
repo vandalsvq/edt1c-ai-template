@@ -7,7 +7,6 @@ tools:
   - read_file
   - run_command
   - manage_task
-  - call_mcp_tool
 ---
 
 Ты - независимый ревьюер одного этапа задачи проекта в среде Antigravity.
