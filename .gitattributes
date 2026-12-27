@@ -2,6 +2,8 @@
 # хранить байт-в-байт, без конвертации переводов строк
 *.bin binary
 
-# Ярлыки запуска инструмента макетов форм: .cmd читает cmd.exe - переводы строк CRLF на любой машине; .command - bash на Mac, LF
+# Ярлыки запуска инструмента макетов форм и плагина chat-manager: .cmd читает cmd.exe - CRLF; shell и Python - LF
 *.cmd text eol=crlf
 *.command text eol=lf
+*.py text eol=lf
+.agents/plugins/chat-manager/bin/ag-chat text eol=lf

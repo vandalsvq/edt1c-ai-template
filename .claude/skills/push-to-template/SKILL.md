@@ -22,7 +22,7 @@ description: Отправить правки переносимых файлов
    - `docs/edt-mcp-reference.md`, `docs/codepilot1c-reference.md`, `docs/model-selection.md`, `docs/bsl-check-setup.md`, `docs/yaxunit-bootstrap.md`
    - **вызовы MCP** в ролях, скиллах и `docs/` шаблона - EDT-MCP. Проект на EDT-MCP поднимает их как есть; проект на codepilot1c поднимает правку без замены вызовов на codepilot1c (шаблон на них не переписывается), а свою находку о codepilot1c - в `docs/codepilot1c-reference.md`, в том числе в таблицу «Соответствие EDT-MCP»
    - `docs/skd-mxl-toolkit.md`, `docs/common-pictures.md`, `docs/stage-cycle.md`, `docs/form-layout-rules.md`
-   - `.claude/skills/` - **кроме** `skd-*` и `mxl-*`; `.claude/agents/`, `.agents/skills/`, `.agents/plugins/edt1c-stage/`, `.codex/agents/`
+   - `.claude/skills/` - **кроме** `skd-*` и `mxl-*`; `.claude/agents/`, `.agents/skills/`, `.agents/plugins/edt1c-stage/`, `.agents/plugins/chat-manager/`, `.codex/agents/`
    - `tools/` - проходы по правилам: `nested-calls/` (вложенные вызовы и его набор примеров),
      `diff-check/` (механика диффа одним проходом; блок «Настройка под проект» в шапке -
      проектный, не затирать), `usage/` (замер расхода этапа), `form-audit/` (аудит форм) и
@@ -41,7 +41,7 @@ description: Отправить правки переносимых файлов
 4. **Обратная генерализация.** Прочитай из `PROJECT.md` проекта префикс объектов и имя EDT-проекта. Перед сравнением и копированием в каждом файле замени:
    - префикс проекта → `prj_`
    - имя EDT-проекта → `<Каталог.Имя>`, имя хост-проекта → `<ХостПроект>`
-   - если цикл этапа заведён в проекте под своими именами - скилл, агенты и плагин Antigravity к именам шаблона: `stage`, `stage-executor`, `stage-reviewer`, `stage-tester`, `stage-form-designer`, `.agents/plugins/edt1c-stage/` (файлы, `plugin.json` и ссылки на них); скрипты проекта - к `tools/<имя>/<имя>.py` (`diff-check`, `usage`, `form-audit`), проектные константы - в их блок «Настройка под проект»
+   - если цикл этапа заведён в проекте под своими именами - скилл, агенты и плагин Antigravity к именам шаблона: `stage`, `stage-executor`, `stage-reviewer`, `stage-tester`, `stage-form-designer`, `.agents/plugins/edt1c-stage/` (файлы, `plugin.json` и ссылки на них); плагин `.agents/plugins/chat-manager/` проектной специфики не содержит и поднимается целиком с именем `chat-manager`; скрипты проекта - к `tools/<имя>/<имя>.py` (`diff-check`, `usage`, `form-audit`), проектные константы - в их блок «Настройка под проект»
 
    Это механика. Дальше - **смысловая чистка, её делать глазами, а не sed**:
    - имена объектов проекта в примерах (`prj_Исполнитель`, `prj_Схема`) - оставлять можно, если пример читается без знания проекта; иначе заменить на нейтральные;

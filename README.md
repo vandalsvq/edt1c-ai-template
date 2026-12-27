@@ -11,7 +11,7 @@
 
 Шаблон кладёт в репозиторий то, что агенту нужно знать до первой строки кода: стандарты 1С, порядок работы от спеки до коммита, роли проверяющих и инструменты, через которые агент видит модель EDT, а не текст файлов. Клонируете, отвечаете на вопросы инициализации - и проект готов к работе с выбранным агентом.
 
-Codex начинает с [AGENTS.md](AGENTS.md), Claude Code - с [CLAUDE.md](CLAUDE.md), Antigravity читает [AGENTS.md](AGENTS.md) и дополнение [GEMINI.md](GEMINI.md). Все три работают по единому [PROJECT.md](PROJECT.md). Примеры вида `/stage` ниже используют обозначения Claude Code. В Codex вызовите `$stage`, в Antigravity - попросите выполнить навык `stage` (навыки подхватываются из `.agents/skills/`, роли цикла этапа - из плагина `.agents/plugins/edt1c-stage/`).
+Codex начинает с [AGENTS.md](AGENTS.md), Claude Code - с [CLAUDE.md](CLAUDE.md), Antigravity читает [AGENTS.md](AGENTS.md) и дополнение [GEMINI.md](GEMINI.md). Все три работают по единому [PROJECT.md](PROJECT.md). Примеры вида `/stage` ниже используют обозначения Claude Code. В Codex вызовите `$stage`, в Antigravity - попросите выполнить навык `stage` (навыки подхватываются из `.agents/skills/`, роли цикла этапа - из плагина `.agents/plugins/edt1c-stage/`, управление локальными чатами `ag-chat` - из плагина `.agents/plugins/chat-manager/`).
 
 ## Что вы получаете
 
@@ -130,7 +130,8 @@ flowchart LR
 ├── .agents/
 │   ├── skills/         # Навыки Codex и Antigravity, ссылаются на общие процедуры в .claude/skills/
 │   └── plugins/
-│       └── edt1c-stage/ # Плагин Antigravity: четыре роли цикла этапа и PostToolUse-хук diff-check
+│       ├── chat-manager/ # Плагин Antigravity: CLI ag-chat и правила управления локальными чатами
+│       └── edt1c-stage/  # Плагин Antigravity: четыре роли цикла этапа и PostToolUse-хук diff-check
 ├── .codex/agents/      # Четыре профиля Codex для цикла этапа
 ├── README.md           # Этот файл
 ├── LICENSE             # Лицензия MIT на весь репозиторий

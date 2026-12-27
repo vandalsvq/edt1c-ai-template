@@ -57,43 +57,56 @@ Claude Code. В Antigravity применяются их нативные экв�
   новый чат (или выполнить `/compact`). Замеры по журналам Claude (`tools/usage/usage.py`) в
   Antigravity не выполняются.
 
-## Название чата
+## Управление чатами (`chat-manager` / `ag-chat`)
+
+Проектный плагин [`.agents/plugins/chat-manager/`](.agents/plugins/chat-manager/) даёт единую
+кроссплатформенную команду `ag-chat` (создание, переименование, список и обратимая архивация
+локальных чатов через `ConversationService`) и правило `rules/AGENTS.md`. Чтобы `ag-chat`
+автоматически попадал в `PATH`, плагин нужно один раз подключить в `~/.gemini/config/plugins/chat-manager`
+(симлинком на macOS/Linux или `mklink /J` на Windows - см.
+[`.agents/plugins/chat-manager/README.md`](.agents/plugins/chat-manager/README.md)): для проектных
+`.agents/plugins/` и `plugins.json` Antigravity загружает правила, но не добавляет `bin/` в `PATH`.
+Все вызовы `ag-chat` делаются отдельной однострочной командой с `BypassSandbox: true`, без `$VAR`,
+`&&`, `;` и перенаправлений, чтобы работало одно разрешение (`command(ag-chat)` на macOS/Linux,
+`command(regex:ag-chat( .*)?)` на Windows). Для создания нового чата используется `ag-chat new`
+(для делегирования подзадач внутри хода по-прежнему применяется `invoke_subagent`).
+
+### Название чата
 
 В начале новой беседы задайте чату осмысленный русский заголовок: `<prefix>-<N>. Краткое описание`
 (для чата по задаче) или короткое название по теме (для общего обсуждения без привязки к задаче).
 Правило действует только для основной беседы пользователя - субагентам вызывать переименование не
 нужно.
 
-- Если на машине установлен глобальный плагин `chat-titles`, используйте его команду `ag-title`
-  (отдельным вызовом с `BypassSandbox: true`, без `$VAR` и `&&` для автоодобрения по префиксу;
-  работает одинаково на macOS и Windows).
-- Если `chat-titles` не установлен, а `ANTIGRAVITY_LS_ADDRESS`, `ANTIGRAVITY_CSRF_TOKEN` и
-  `ANTIGRAVITY_CONVERSATION_ID` заданы, переименуйте чат один раз через встроенный скилл
-  `conversations` (`product.v1.ConversationService/UpdateConversation` с телом
+- Основной способ: `ag-chat title "<заголовок>"` из плагина `chat-manager` (подробные правила
+  формата и Plan Mode - в `.agents/plugins/chat-manager/rules/AGENTS.md`).
+- Если плагин `chat-manager` отключён, а `ANTIGRAVITY_LS_ADDRESS`, `ANTIGRAVITY_CSRF_TOKEN` и
+  `ANTIGRAVITY_CONVERSATION_ID` заданы, используйте встроенный скилл `conversations`
+  (`product.v1.ConversationService/UpdateConversation` с телом
   `{"conversationId": "<ANTIGRAVITY_CONVERSATION_ID>", "annotations": {"title": "<заголовок>"}}`,
   заголовки `Content-Type: application/json; charset=utf-8`, `Connect-Protocol-Version: 1`,
   `x-antigravity-csrf-token: <ANTIGRAVITY_CSRF_TOKEN>`; на Windows в PowerShell 5.1 передавайте
   тело байтами UTF-8 через `[System.Text.Encoding]::UTF8.GetBytes(...)` и указывайте `-TimeoutSec 3`
-  в `Invoke-RestMethod`, чтобы не ждать 25 с до отказа песочницы; при блокировке локального порта
-  песочницей используйте `BypassSandbox: true`).
+  в `Invoke-RestMethod`; при блокировке локального порта песочницей используйте
+  `BypassSandbox: true`).
 
-## Архивация чатов при закрытии задачи (`close-task`)
+### Архивация чатов при закрытии задачи (`close-task`)
 
 После завершения процедуры `close-task` (мерж в ветку разработки и комментарий в трекер
 выполнены), если сессия идёт в Antigravity (заданы `ANTIGRAVITY_LS_ADDRESS` и
 `ANTIGRAVITY_CSRF_TOKEN`), предложите архивацию локальных чатов закрытой задачи:
 
-1. Прочитать встроенный скилл `conversations` и вызвать
-   `product.v1.ConversationService/ListConversations` с
-   `{"pageSize": 100, "includeArchived": false}`.
-2. Отобрать чаты, относящиеся к закрытой задаче `<prefix>-<N>` (по префиксу `<prefix>-<N>` в
-   `annotations.title` или `state.summary`). Отметить текущий чат (`ANTIGRAVITY_CONVERSATION_ID`).
-3. Показать список владельцу и дождаться подтверждения (какие архивировать и включать ли текущий).
-   Без подтверждения чаты не архивировать; `DeleteConversation` не использовать.
-4. После подтверждения для каждого выбранного чата вызвать
-   `product.v1.ConversationService/UpdateConversation` с
-   `{"conversationId": "<id>", "annotations": {"archived": true}}`. Текущий чат архивировать
-   последним (после всех остальных шагов закрытия).
+1. Получите список чатов через `ag-chat list --prefix "<prefix>-<N>" --limit 100` (при отключённом
+   плагине - через встроенный скилл `conversations`, `ListConversations` с
+   `{"pageSize": 100, "includeArchived": false}` и отбором по `<prefix>-<N>` в `annotations.title`
+   или `state.summary`).
+2. Покажите список владельцу с отметкой текущего чата (`[current]`) и дождитесь подтверждения
+   (какие архивировать и включать ли текущий). Без подтверждения чаты не архивировать;
+   `DeleteConversation` не использовать.
+3. После подтверждения выполните `ag-chat archive --conversation-id <id1> --conversation-id <id2> ...`
+   (текущий чат переносится в конец автоматически; при отключённом плагине -
+   `UpdateConversation` с `{"conversationId": "<id>", "annotations": {"archived": true}}`,
+   текущий чат последним).
 
 Архивация локальна для текущей машины; если работа по задаче шла на второй машине, там чаты
 архивируются отдельно при следующем запуске Antigravity.

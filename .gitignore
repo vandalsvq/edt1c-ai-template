@@ -8,6 +8,9 @@
 # ВНИМАНИЕ: `.project` и `.settings/` EDT-проекта коммитятся, их игнорировать нельзя.
 .metadata/
 bin/
+# CLI-обёртки плагинов Antigravity (например, .agents/plugins/chat-manager/bin/)
+!.agents/plugins/*/bin/
+!.agents/plugins/*/bin/**
 tmp/
 *.tmp
 *.bak

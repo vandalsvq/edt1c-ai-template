@@ -14,7 +14,7 @@ description: Подтянуть переносимые файлы (docs со с�
    - `docs/bsl-*.md`, `docs/bsp-common-modules.md`, `docs/mdo-integrity.md`, `docs/testability.md`
    - `docs/edt-mcp-reference.md`, `docs/codepilot1c-reference.md`, `docs/model-selection.md`, `docs/bsl-check-setup.md`, `docs/yaxunit-bootstrap.md`
    - `docs/skd-mxl-toolkit.md`, `docs/common-pictures.md`, `docs/stage-cycle.md`, `docs/form-layout-rules.md`
-   - `.claude/skills/`, `.claude/agents/`, `.agents/skills/`, `.agents/plugins/edt1c-stage/`, `.codex/agents/`
+   - `.claude/skills/`, `.claude/agents/`, `.agents/skills/`, `.agents/plugins/edt1c-stage/`, `.agents/plugins/chat-manager/`, `.codex/agents/`
    - `tools/` - проходы по правилам: `nested-calls/` (вложенные вызовы и его набор примеров),
      `diff-check/` (механика диффа одним проходом; блок «Настройка под проект» в шапке -
      проектный, не затирать), `usage/` (замер расхода этапа), `form-audit/` (аудит форм) и
@@ -33,6 +33,8 @@ description: Подтянуть переносимые файлы (docs со с�
    Скиллы `close-task` и `analyst-doc` переносятся вместе с остальными, но их таблицы «Настройка под проект» - проектные: при заборе сохранить локальные значения, обновив только текст алгоритма. Появилась в шаблоне новая строка таблицы - спросить её значение у владельца, а не оставлять плейсхолдер. Если `analyst-doc` в проекте удалён за ненадобностью - при заборе его пропускать, не возвращать.
 
    Цикл этапа - комплект: `docs/stage-cycle.md`, скилл `stage`, агенты `stage-executor`, `stage-reviewer`, `stage-tester` и `stage-form-designer` в `.claude/agents/`, соответствующие профили в `.codex/agents/`, плагин Antigravity `.agents/plugins/edt1c-stage/` и вход `.agents/skills/stage/`. Переносится целиком или не переносится. Если в проекте цикл этапа уже заведён под своими именами (например, с префиксом проекта или своим каталогом плагина `.agents/plugins/<проект>/`) - сверять с ними и не заводить второй комплект рядом; `name` плагина в `plugin.json` проекта сохранять своим, чтобы не было коллизий между проектами в Antigravity.
+
+   Плагин Antigravity `.agents/plugins/chat-manager/` в отличие от `edt1c-stage` не содержит проектной специфики и переносится целиком с именем `chat-manager`. Если в `.gitignore` проекта есть правило `bin/`, добавьте исключение `!.agents/plugins/*/bin/` (и `!.agents/plugins/*/bin/**`), чтобы в репозиторий попали обёртки `ag-chat`.
 
    **Параметры проекта.** Переносимые файлы ссылаются на настройки, которые живут в `PROJECT.md` проекта: значение зависит от проекта (размер конфигурации, стенд), а не от версии правила, поэтому шаблон его не перезаписывает. Список:
 
