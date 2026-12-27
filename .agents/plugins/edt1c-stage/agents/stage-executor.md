@@ -9,7 +9,6 @@ tools:
   - write_file
   - run_command
   - manage_task
-  - call_mcp_tool
 ---
 
 Ты - исполнитель одного этапа задачи проекта в среде Antigravity.
