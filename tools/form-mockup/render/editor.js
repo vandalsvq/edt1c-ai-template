@@ -712,6 +712,7 @@
   // Правка сводного элемента - каждому выделенному; перестройка и шаг отмены - один. Значение не прошло проверку
   // у первого - остальным не применяется (проверка от значения, у всех одна)
   function applyMany(proxy, prop, value, text) {
+    if (proxy.multi.some(insideDcsTable)) return;
     batching = true;
     batchChanged = false;
     try {
@@ -751,6 +752,9 @@
     ui.propsTitle.textContent = item.multi ? multiTitle(item.multi) : "Свойства: " + kindTitle(kind);
     var body = ui.propsBody;
     body.innerHTML = "";
+    if (isReadOnly(item)) {
+      body.appendChild(h("div", "fe-props-note", "Состав таблицы СКД не редактируется"));
+    }
     // Правка элемента против «было»: номер и вид под заголовком, отметки у свойств
     var change = item.multi ? null : changeOfItem(item);
     shownDiffs = item.multi ? {} : propDiffs(item);
@@ -877,7 +881,7 @@
   // кнопки нет: флажок, возвращенный к умолчанию, сам убирает свойство из модели, у списка «Да / Нет» это пустое
   function boxed(item, kind, prop, spec) {
     var field = control(item, kind, prop, spec);
-    if (item.multi && !multiEditable(prop, spec)) return field;
+    if (isReadOnly(item) || (item.multi && !multiEditable(prop, spec))) return field;
     var input = field.classList.contains("fe-input") ? field : field.querySelector(".fe-input");
     var locked = GROUPS.locked.indexOf(prop) >= 0;
     var diff = has(shownDiffs, prop) ? shownDiffs[prop] : null;
@@ -961,6 +965,15 @@
   // Поле ввода значения - по типу в схеме
 
   function control(item, kind, prop, spec) {
+    if (isReadOnly(item)) {
+      var roNode = item.node || {};
+      var roText = item.multi ? "недоступно"
+        : !isSet(item, prop) ? ""
+        : typeof roNode[prop] === "boolean" ? (roNode[prop] ? "Да" : "Нет")
+        : Array.isArray(roNode[prop]) ? roNode[prop].join(", ")
+        : String(roNode[prop]);
+      return mark(h("span", "fe-locked fe-unavailable", roText), prop);
+    }
     if (item.multi && !multiEditable(prop, spec)) return mark(h("span", "fe-locked fe-unavailable", "недоступно"), prop);
     if (item.multi && item.mixed[prop]) {
       var field = control(Object.assign({}, item, { multi: item.multi, mixed: {} }), kind, prop, spec);
@@ -1547,6 +1560,18 @@
   var typeNames = R.typeNames;
   var typeOf = R.typeOf;
   var isCollection = R.isCollection;
+  var dcsKind = R.dcsKind;
+  var DCS_TITLES = { Filter: "Отбор", Order: "Порядок", Selection: "Выбор" };
+  function isDcsComposer(node) { return !!node && typeNames(node).indexOf("DataCompositionSettingsComposer") >= 0; }
+  function isDcsSettings(node) { return !!(node && node.virtualDcs && node.dcsNode === "Settings"); }
+  function dcsOwnerTable(item) {
+    for (var up = item && item.parent; up; up = up.parent) {
+      if (up.kind === "Table" && dcsKind(up.node, model)) return up;
+    }
+    return null;
+  }
+  function insideDcsTable(item) { return !!dcsOwnerTable(item); }
+  function isReadOnly(item) { return !!(item && (item.multi ? item.multi.some(insideDcsTable) : insideDcsTable(item))); }
   function described(key) { return R.pathTools(model).described(key); }
   function pathMembers(entry) { return R.pathTools(model).members(entry); }
   function attributeRoots() { return R.pathTools(model).roots(); }
@@ -1583,13 +1608,15 @@
   }
 
   function shownEntry(entry) {
-    if (dialog.mode === "body") return !isCollection(entry.node) || fieldCollection(entry);
+    if (dialog.mode === "body") return !entry.node.virtualDcs && (!isCollection(entry.node) || fieldCollection(entry));
     if (dialog.mode === "table") return isCollection(entry.node) || leadsToCollection(entry);
     var prefix = dialog.prefix;
     return prefix === entry.path || prefix.indexOf(entry.path + ".") === 0 || entry.path.indexOf(prefix + ".") === 0;
   }
 
   function leadsToCollection(entry) {
+    if (isDcsSettings(entry.node)) return pathMembers(entry).some(function (member) { return isCollection(member.node); });
+    if (isDcsComposer(entry.node)) return pathMembers(entry).some(leadsToCollection);
     return (entry.node === entry.root || isStructure(entry.node)) &&
       pathMembers(entry).some(function (member) { return isCollection(member.node); });
   }
@@ -1631,7 +1658,7 @@
 
   function openCommandsChooser(item, prop) {
     var excluded = Array.isArray(item.node.excludedCommands) ? item.node.excludedCommands : [];
-    var commands = item.kind === "Form" ? R.formCommands() : R.tableCommands(item.node);
+    var commands = item.kind === "Form" ? R.formCommands() : R.tableCommands(item.node, model);
     var known = {};
     commands.forEach(function (command) { known[command.name] = true; });
     // Снятые команды, которых рендерер не знает, - в конце: флажок можно вернуть
@@ -1725,7 +1752,7 @@
         var tabular = isCollection(entry.node) || !!parent && isCollection(parent.node);
         icon.innerHTML = '<svg viewBox="0 0 16 16">' + (tabular ? ICONS.table : ICONS.attribute) + "</svg>";
         row.appendChild(icon);
-        var standard = STANDARD_NAMES[entry.name];
+        var standard = entry.node.virtualDcs ? entry.node.title : STANDARD_NAMES[entry.name];
         row.appendChild(h("span", "fe-pick-name", standard || entry.name));
         var info = [standard ? "" : entry.node.title, typeNames(entry.node).map(typeTitle).join(", ")].filter(Boolean).join(" - ");
         if (info) row.appendChild(h("span", "fe-pick-info", info));
@@ -2410,12 +2437,18 @@
 
   // Стандартные команды таблицы, доступные кнопке: без снятых в «Составе команд» и без запрещенных флагами
   // «Изменять состав строк» и «Изменять порядок строк», как в 1С
-  var ROW_SET_COMMANDS = { Add: true, Copy: true, Delete: true };
+  var ROW_SET_COMMANDS = {
+    Add: true, Copy: true, Delete: true,
+    AddFilterItem: true, AddFilterItemGroup: true, GroupFilterItems: true, Ungroup: true,
+    AddOrderItem: true, AddAutoOrderItem: true,
+    AddSelectedField: true, AddSelectedFieldGroup: true, AddAutoSelectedField: true,
+    GroupSelectedFields: true, UngroupSelectedFields: true
+  };
   var ROW_ORDER_COMMANDS = { MoveUp: true, MoveDown: true, SortListAsc: true, SortListDesc: true };
 
   function availableTableCommands(table) {
     var excluded = Array.isArray(table.excludedCommands) ? table.excludedCommands : [];
-    return R.tableCommands(table).filter(function (command) {
+    return R.tableCommands(table, model).filter(function (command) {
       if (excluded.indexOf(command.name) >= 0) return false;
       if (table.changeRowSet === false && ROW_SET_COMMANDS[command.name]) return false;
       return !(table.changeRowOrder === false && ROW_ORDER_COMMANDS[command.name]);
@@ -2940,7 +2973,7 @@
   // Дополнительные колонки табличной части объекта (не реквизита формы); `create` - завести список
   function extraColumns(item, create) {
     var entry = item.entry;
-    if (item.editable || !entry.rel || !isCollection(entry.node)) return null;
+    if (item.editable || !entry.rel || !isCollection(entry.node) || entry.node.virtualDcs) return null;
     var root = entry.root;
     var found = root.additionalColumns && root.additionalColumns[entry.rel];
     if (Array.isArray(found) || !create) return Array.isArray(found) ? found : null;
@@ -2966,7 +2999,10 @@
         var children = attrChildren(item);
         item.childKeys = children.map(function (child) { return child.key; });
         var row = h("div", "fe-row" + (item.editable ? "" : " fe-pale"));
-        if (!item.editable) row.title = "Реквизит из метаданных (types) - только просмотр";
+        if (!item.editable) {
+          row.title = item.node.virtualDcs ? "Коллекция компоновщика настроек СКД - только просмотр"
+            : "Реквизит из метаданных (types) - только просмотр";
+        }
         row.draggable = true;
         row.dataset.key = item.key;
         row.dataset.path = item.path;
@@ -2984,7 +3020,7 @@
         var tabular = isCollection(item.node) || !!item.parent && isCollection(item.parent.node);
         icon.innerHTML = '<svg viewBox="0 0 16 16">' + (tabular ? ICONS.table : ICONS.attribute) + "</svg>";
         row.appendChild(icon);
-        var standard = STANDARD_NAMES[item.node.name];
+        var standard = item.node.virtualDcs ? item.node.title : STANDARD_NAMES[item.node.name];
         row.appendChild(h("span", "fe-label", standard || item.node.name));
         var info = typeNames(item.node).map(typeTitle).join(", ");
         if (item.extra) info = (info ? info + " - " : "") + "колонка формы";
@@ -3009,6 +3045,7 @@
   }
 
   function holdsColumns(item) {
+    if (item.node && item.node.virtualDcs) return false;
     if (item.editable) {
       return isCollection(item.node) &&
         typeNames(item.node).some(function (name) { return name === "ValueTable" || name === "ValueTree"; });
@@ -3214,8 +3251,12 @@
       body.appendChild(h("div", "fe-props-note", "Выберите реквизит формы в дереве слева или добавьте новый"));
       return;
     }
-    body.appendChild(h("div", "fe-props-note", "Состав типа из метаданных (types) - только просмотр: правится импортом формы из исходников"));
-    [["Имя", STANDARD_NAMES[item.node.name] ? STANDARD_NAMES[item.node.name] + " (" + item.node.name + ")" : item.node.name],
+    body.appendChild(h("div", "fe-props-note", item.node.virtualDcs
+      ? "Состав компоновщика настроек СКД - только просмотр"
+      : "Состав типа из метаданных (types) - только просмотр: правится импортом формы из исходников"));
+    var displayName = item.node.virtualDcs ? item.node.title + " (" + item.node.name + ")"
+      : STANDARD_NAMES[item.node.name] ? STANDARD_NAMES[item.node.name] + " (" + item.node.name + ")" : item.node.name;
+    [["Имя", displayName],
       ["Заголовок", item.node.title || ""], ["Тип", typeNames(item.node).map(typeTitle).join(", ")],
       ["Путь", item.path]].forEach(function (pair) {
       var row = h("div", "fe-prop");
@@ -3383,6 +3424,7 @@
       applyMany(item, prop, value, text);
       return;
     }
+    if (insideDcsTable(item)) return;
     if (prop === "type") {
       if (value && value !== item.node.type && fieldKinds(item).indexOf(value) >= 0) {
         changeKind(item.node, value);
@@ -3435,7 +3477,7 @@
   // командами» создает кнопки тех стандартных команд, что показывало автозаполнение (их список - у рендерера), в том
   // же порядке и перед своими кнопками панели; исключенные и уже поставленные кнопкой - нет
 
-  function fillable(item) { return !!item && item.kind === "AutoCommandBar" && !!item.owner; }
+  function fillable(item) { return !!item && item.kind === "AutoCommandBar" && !!item.owner && !insideDcsTable(item); }
 
   function standardFill(item) {
     if (!model || !fillable(item)) return [];
@@ -3607,11 +3649,19 @@
     var node = item.node;
     var path = typeof node.dataPath === "string" ? node.dataPath : "";
     var removed = Array.isArray(node.items) ? node.items.length : 0;
-    if (removed) {
+    var hadSample = has(node, "sample");
+    if (removed || hadSample) {
       delete node.items;
       delete node.sample;
-      changed();
     }
+    var dcs = dcsKind(node, model);
+    if (dcs) {
+      if (dcs === "Filter" || dcs === "Selection") node.representation = "Tree";
+      else delete node.representation;
+      changed();
+      return;
+    }
+    if (removed || hadSample) changed();
     var entry = path ? findEntry(attributeRoots(), path) : null;
     if (!entry || !fillMembers(entry).length) return;
     dialog = { kind: "columns", item: item, prop: "dataPath", path: path, old: old, removed: removed };
@@ -3850,15 +3900,16 @@
   function itemsOf(item) { return Array.isArray(item.node.items) ? item.node.items : []; }
 
   function accepts(container, kind) {
+    if (!container || dcsKind(container.node, model) || insideDcsTable(container)) return false;
     if ((CHILDREN[container.kind] || []).indexOf(kind) < 0) return false;
     return !(NOT_IN_TABLE[kind] && (container.kind === "Table" || container.kind === "ColumnGroup"));
   }
 
-  // Переносится и удаляется элемент `items`: не форма и не командная панель формы или таблицы (их свойство
-  // `commandBar`); узел расширенной подсказки удаляется - это снять подсказку
-  function movable(item) { return !!item && !item.tip && item.kind !== "Form" && !item.owner; }
+  // Переносится и удаляется элемент `items`: не форма, не командная панель формы или таблицы (их свойство
+  // `commandBar`) и не потомок таблицы СКД; узел расширенной подсказки удаляется - это снять подсказку
+  function movable(item) { return !!item && !item.tip && item.kind !== "Form" && !item.owner && !insideDcsTable(item); }
 
-  function deletable(item) { return !!item && (item.tip || movable(item)); }
+  function deletable(item) { return !!item && !insideDcsTable(item) && (item.tip || movable(item)); }
 
   // Место вставки нового элемента: в выбранный контейнер, если он развернут в дереве (пустой - тоже; форма и
   // командная панель - всегда), иначе после выбранного
@@ -4007,7 +4058,7 @@
       many ? !pickedDeletable().length : !deletable(item)],
       ["up", "Переместить вверх", "Alt+↑", function () { moveSibling(-1); }, at <= 0 || many],
       ["down", "Переместить вниз", "Alt+↓", function () { moveSibling(1); }, at < 0 || at >= list.length - 1 || many],
-      ["note", "Примечание", "", function () { openNote(selected); }, !item || many]
+      ["note", "Примечание", "", function () { openNote(selected); }, !item || many || insideDcsTable(item)]
     ].concat(fillable(item) && !many ? [["fill", "Заполнить стандартными командами", "", function () { fillStandard(item); },
       !standardFill(item).length]] : []).forEach(function (one) {
       var row = button("", function () {
@@ -4299,6 +4350,13 @@
     }
     var attr = dragNew.attr;
     var table = tableAround(container);
+    if (attr.node.virtualDcs) {
+      if (table || !attr.node.dcsKind) return null;
+      var dcsNode = { type: "Table", dataPath: attr.path, titleLocation: "None" };
+      if (attr.node.dcsKind === "Filter" || attr.node.dcsKind === "Selection") dcsNode.representation = "Tree";
+      return dcsNode;
+    }
+    if (isDcsComposer(attr.node)) return null;
     var rows = collectionAbove(attr);
     if (table ? !rows || table.node.dataPath !== rows.path : !!rows) return null;
     if (!rows && isCollection(attr.node)) return { type: "Table", dataPath: attr.path };
@@ -4319,11 +4377,13 @@
   function dropNew(place) {
     var attr = dragNew.attr;
     var names = collectNames(formOf(model));
-    var base = attr ? STANDARD_NAMES[attr.node.name] || attr.node.name : dragNew.command;
+    var isVirtualDcs = !!(attr && attr.node && attr.node.virtualDcs && attr.node.dcsKind);
+    var base = isVirtualDcs ? attr.entry.root.name + "Настройки" + (DCS_TITLES[attr.node.dcsKind] || attr.node.name)
+      : attr ? STANDARD_NAMES[attr.node.name] || attr.node.name : dragNew.command;
     var table = attr ? tableAround(place.container) : null;
     var fresh = Object.assign({ type: place.node.type, name: nameLike(table ? table.node.name + base : base, names) },
       place.node);
-    if (attr) {
+    if (attr && !isVirtualDcs) {
       inheritTitle(fresh, "");
       mirrorField(fresh);
     }
@@ -4331,7 +4391,7 @@
     changed();
     select(keyOf(fresh, false) || FORM_KEY);
     ui.tree.focus();
-    var entry = fresh.type === "Table" ? findEntry(attributeRoots(), fresh.dataPath) : null;
+    var entry = fresh.type === "Table" && !isVirtualDcs ? findEntry(attributeRoots(), fresh.dataPath) : null;
     if (entry && fillMembers(entry).length) {
       dialog = { kind: "columns", item: entries[selected], prop: "dataPath", path: fresh.dataPath, old: "", removed: 0 };
       renderDialog();
@@ -4825,6 +4885,10 @@
       text.value = row.text;
       text.placeholder = "Текст примечания для ТЗ";
       text.dataset.key = row.key;
+      if (insideDcsTable(row.item)) {
+        text.disabled = true;
+        text.readOnly = true;
+      }
       text.addEventListener("change", function () { setNote(row.key, text.value); });
       text.addEventListener("blur", function () {
         // Пустая строка из меню без текста - убрать
@@ -4849,7 +4913,7 @@
   // Текст из списка: пустой снимает примечание; правка - как в панели свойств (отмена, проверка, запись)
   function setNote(key, value) {
     var item = entries[key];
-    if (!item) return;
+    if (!item || insideDcsTable(item)) return;
     if (noteDraft === key) noteDraft = null;
     var text = value.replace(/\s+$/, "");
     apply(item, "note", text.trim() ? text : undefined);
@@ -4859,7 +4923,7 @@
   // Пункт «Примечание» контекстного меню: закладка «Примечания» на строке элемента, фокус в текст
   function openNote(key) {
     var item = entries[key];
-    if (!item) return;
+    if (!item || insideDcsTable(item)) return;
     if (item.tip) key = item.parent.key;
     var text = typeof entries[key].node.note === "string" ? entries[key].node.note : "";
     noteDraft = text.trim() ? null : key;

@@ -1991,5 +1991,264 @@ class TuningTest(unittest.TestCase):
         self.assertEqual(own["valueType"], "Number")
 
 
+@unittest.skipUnless(CHROME, "Chrome не найден")
+class DcsEditorTest(unittest.TestCase):
+    """Конструктор с источниками СКД: дерево путей, drag & drop, смена пути и блокировка состава."""
+
+    def make_server(self, model):
+        source = Path(temp_dir(prefix="formmockup-dcs-ed-")) / "model.json"
+        source.write_text(dump(model), encoding="utf-8")
+        server = Server(source)
+        self.addCleanup(server.close)
+        return server
+
+    def base_model(self):
+        return {
+            "version": 1,
+            "attributes": [
+                {"name": "КомпоновщикНастроек", "valueType": "DataCompositionSettingsComposer"},
+                {"name": "Компоновщик2", "valueType": "DataCompositionSettingsComposer"},
+                {"name": "ПолеСтрока", "valueType": "String"},
+                {"name": "Товары", "valueType": "ValueTable", "columns": [
+                    {"name": "Номенклатура", "valueType": "String"},
+                    {"name": "Количество", "valueType": "Number"},
+                ]},
+            ],
+            "form": {
+                "title": "Настройка СКД",
+                "formKind": "DataProcessorForm",
+                "items": [
+                    {"type": "InputField", "name": "ПолеСтрока", "dataPath": "ПолеСтрока"},
+                    {
+                        "type": "Table", "name": "ТаблицаОбычная", "dataPath": "Товары",
+                        "items": [
+                            {"type": "InputField", "name": "ТоварыНоменклатура", "dataPath": "Товары.Номенклатура"},
+                            {"type": "InputField", "name": "ТоварыКоличество", "dataPath": "Товары.Количество"},
+                        ],
+                        "sample": [["Товар 1", "2"]],
+                    },
+                ],
+            },
+        }
+
+    def test_attr_tree_and_path_chooser(self):
+        server = self.make_server(self.base_model())
+        # Дерево реквизитов: КомпоновщикНастроек -> Settings -> Filter / Order / Selection (без LineNumber и колонок)
+        attrs = page(server, ["left:attributes", "attr-pick:КомпоновщикНастроек.Settings.Filter",
+                              "ctx-attr:КомпоновщикНастроек.Settings.Filter"])
+        self.assertEqual(attrs["errors"], [])
+        paths = {row["path"]: row["readOnly"] for row in attrs["attrRows"]}
+        self.assertFalse(paths["КомпоновщикНастроек"])
+        self.assertTrue(paths["КомпоновщикНастроек.Settings"])
+        self.assertTrue(paths["КомпоновщикНастроек.Settings.Filter"])
+        self.assertTrue(paths["КомпоновщикНастроек.Settings.Order"])
+        self.assertTrue(paths["КомпоновщикНастроек.Settings.Selection"])
+        self.assertFalse(any(p.startswith("КомпоновщикНастроек.Settings.Filter.") for p in paths))
+        self.assertIn("add-column-", attrs["palette"]["actions"])
+        # Нажатие «Добавить колонку» на СКД-коллекции не меняет модель
+        no_col = page(server, ["left:attributes", "attr-pick:КомпоновщикНастроек.Settings.Filter", "attr-add:column"])
+        self.assertEqual(no_col["errors"], [])
+        self.assertEqual(no_col["undo"], 0)
+
+        # Окно выбора dataPath для таблицы (режим table)
+        tbl_dlg = page(server, ["tree:ТаблицаОбычная", "choose:dataPath", "pick:КомпоновщикНастроек.Settings.Filter"])
+        self.assertEqual(tbl_dlg["errors"], [])
+        self.assertEqual(tbl_dlg["dialog"]["mode"], "table")
+        dlg_rows = {row["path"]: row["off"] for row in tbl_dlg["dialog"]["rows"]}
+        self.assertTrue(dlg_rows["КомпоновщикНастроек"])
+        self.assertTrue(dlg_rows["КомпоновщикНастроек.Settings"])
+        self.assertFalse(dlg_rows["КомпоновщикНастроек.Settings.Filter"])
+        self.assertFalse(dlg_rows["КомпоновщикНастроек.Settings.Order"])
+        self.assertFalse(dlg_rows["КомпоновщикНастроек.Settings.Selection"])
+        self.assertEqual(tbl_dlg["dialog"]["chosen"], "КомпоновщикНастроек.Settings.Filter")
+        self.assertIn("Настройки", tbl_dlg["dialog"]["names"])
+        self.assertIn("Отбор", tbl_dlg["dialog"]["names"])
+        self.assertIn("Порядок", tbl_dlg["dialog"]["names"])
+        self.assertIn("Выбор", tbl_dlg["dialog"]["names"])
+
+        # Окно выбора dataPath для поля вне таблицы (режим body): виртуальные узлы СКД не показываются
+        body_dlg = page(server, ["tree:ПолеСтрока", "choose:dataPath"])
+        self.assertEqual(body_dlg["errors"], [])
+        body_rows = {row["path"]: row["off"] for row in body_dlg["dialog"]["rows"]}
+        self.assertTrue(body_rows.get("КомпоновщикНастроек"))
+        self.assertNotIn("КомпоновщикНастроек.Settings", body_rows)
+
+    def test_drag_drop_tree_canvas_multiple_composers_and_rename(self):
+        server = self.make_server(self.base_model())
+        # Перенос Filter в дерево, Order на макет, Selection и второй компоновщик - без окна колонок
+        dropped = page(server, [
+            "drag-new:attr:КомпоновщикНастроек.Settings.Filter>Форма@inside",
+            "drop-canvas:attr:КомпоновщикНастроек.Settings.Order>Форма@inside",
+            "drag-new:attr:КомпоновщикНастроек.Settings.Selection>Форма@inside",
+            "drag-new:attr:Компоновщик2.Settings.Filter>Форма@inside",
+        ])
+        self.assertEqual(dropped["errors"], [])
+        self.assertIsNone(dropped["dialog"])
+        f_node = find(dropped["model"]["form"], "КомпоновщикНастроекНастройкиОтбор")
+        o_node = find(dropped["model"]["form"], "КомпоновщикНастроекНастройкиПорядок")
+        s_node = find(dropped["model"]["form"], "КомпоновщикНастроекНастройкиВыбор")
+        f2_node = find(dropped["model"]["form"], "Компоновщик2НастройкиОтбор")
+        self.assertEqual(f_node["dataPath"], "КомпоновщикНастроек.Settings.Filter")
+        self.assertEqual(f_node["titleLocation"], "None")
+        self.assertEqual(f_node["representation"], "Tree")
+        self.assertNotIn("items", f_node)
+        self.assertEqual(o_node["dataPath"], "КомпоновщикНастроек.Settings.Order")
+        self.assertEqual(o_node["titleLocation"], "None")
+        self.assertNotIn("representation", o_node)
+        self.assertEqual(s_node["representation"], "Tree")
+        self.assertEqual(f2_node["dataPath"], "Компоновщик2.Settings.Filter")
+
+        # Перенос самого компоновщика и узла Settings запрещён
+        for forbidden in ("КомпоновщикНастроек", "КомпоновщикНастроек.Settings"):
+            res = page(server, [f"drag-new:attr:{forbidden}>Форма@inside"])
+            self.assertEqual(res["errors"], [])
+            self.assertFalse(res["dropAccepted"], forbidden)
+            self.assertEqual(res["undo"], 0)
+
+        # Переименование реквизита обновляет dataPath таблицы СКД
+        renamed = page(server, [
+            "drag-new:attr:КомпоновщикНастроек.Settings.Filter>Форма@inside",
+            "left:attributes", "attr-pick:КомпоновщикНастроек", "set:name=НастройкиОтчета",
+        ])
+        self.assertEqual(renamed["errors"], [])
+        t = find(renamed["model"]["form"], "КомпоновщикНастроекНастройкиОтбор")
+        self.assertEqual(t["dataPath"], "НастройкиОтчета.Settings.Filter")
+
+    def test_table_path_changed_resets_sample_and_representation(self):
+        # Обычная (items + sample) -> Filter
+        server = self.make_server(self.base_model())
+        to_filter = page(server, ["tree:ТаблицаОбычная", "choose:dataPath",
+                                  "pick:КомпоновщикНастроек.Settings.Filter", "ok"])
+        self.assertEqual(to_filter["errors"], [])
+        self.assertIsNone(to_filter["dialog"])
+        t = find(to_filter["model"]["form"], "ТаблицаОбычная")
+        self.assertEqual(t["dataPath"], "КомпоновщикНастроек.Settings.Filter")
+        self.assertEqual(t["representation"], "Tree")
+        self.assertNotIn("items", t)
+        self.assertNotIn("sample", t)
+
+        # Filter (без items, с sample) -> Order -> Selection и Filter -> обычная таблица
+        model = self.base_model()
+        model["form"]["items"].append({
+            "type": "Table", "name": "Отбор", "dataPath": "КомпоновщикНастроек.Settings.Filter",
+            "representation": "Tree", "sample": [["true", "Контрагент", "Равно", "ООО"]],
+        })
+        server2 = self.make_server(model)
+        to_order = page(server2, ["tree:Отбор", "choose:dataPath", "pick:КомпоновщикНастроек.Settings.Order", "ok"])
+        self.assertEqual(to_order["errors"], [])
+        self.assertIsNone(to_order["dialog"])
+        t_ord = find(to_order["model"]["form"], "Отбор")
+        self.assertEqual(t_ord["dataPath"], "КомпоновщикНастроек.Settings.Order")
+        self.assertNotIn("representation", t_ord)
+        self.assertNotIn("sample", t_ord)
+
+        to_sel = page(server2, [
+            "tree:Отбор", "choose:dataPath", "pick:КомпоновщикНастроек.Settings.Order", "ok",
+            "choose:dataPath", "pick:КомпоновщикНастроек.Settings.Selection", "ok",
+        ])
+        self.assertEqual(to_sel["errors"], [])
+        self.assertIsNone(to_sel["dialog"])
+        self.assertEqual(find(to_sel["model"]["form"], "Отбор")["representation"], "Tree")
+
+        to_plain = page(server2, ["tree:Отбор", "choose:dataPath", "pick:Товары", "ok"])
+        self.assertEqual(to_plain["errors"], [])
+        self.assertEqual(to_plain["dialog"]["kind"], "columns")
+        self.assertNotIn("sample", find(to_plain["model"]["form"], "Отбор"))
+
+    def test_dcs_table_own_props_and_excluded_commands(self):
+        model = self.base_model()
+        model["form"]["items"].append({
+            "type": "Table", "name": "Отбор", "dataPath": "КомпоновщикНастроек.Settings.Filter",
+            "representation": "Tree",
+        })
+        server = self.make_server(model)
+        edited = page(server, [
+            "tree:Отбор", "set:height=8", "set:changeRowOrder=false", "set:note=Отбор по данным",
+            "choose:excludedCommands",
+        ])
+        self.assertEqual(edited["errors"], [])
+        cmds = [c["name"] for c in edited["dialog"]["commands"]]
+        self.assertIn("AddFilterItem", cmds)
+        self.assertIn("SetPresentation", cmds)
+        self.assertIn("UserSettingItemProperties", cmds)
+        self.assertNotIn("Add", cmds)
+        self.assertNotIn("SortListAsc", cmds)
+
+        saved_excl = page(server, [
+            "tree:Отбор", "set:height=8", "set:changeRowOrder=false", "set:note=Отбор по данным",
+            "choose:excludedCommands", "command:SetPresentation=false", "ok",
+        ])
+        self.assertEqual(saved_excl["errors"], [])
+        t = find(saved_excl["model"]["form"], "Отбор")
+        self.assertEqual(t["height"], 8)
+        self.assertFalse(t["changeRowOrder"])
+        self.assertEqual(t["note"], "Отбор по данным")
+        self.assertEqual(t["excludedCommands"], ["SetPresentation"])
+
+        deleted = page(server, ["tree:Отбор", "delete"])
+        self.assertEqual(deleted["errors"], [])
+        self.assertIsNone(find(deleted["model"]["form"], "Отбор"))
+
+    def test_dcs_descendants_fully_locked(self):
+        model = self.base_model()
+        model["form"]["items"].extend([
+            {
+                "type": "Table", "name": "ОтборАвто", "dataPath": "КомпоновщикНастроек.Settings.Filter",
+                "representation": "Tree",
+            },
+            {
+                "type": "Table", "name": "ОтборЯвный", "dataPath": "КомпоновщикНастроек.Settings.Filter",
+                "representation": "Tree",
+                "commandBar": {
+                    "type": "AutoCommandBar", "name": "ОтборЯвныйКоманднаяПанель",
+                    "items": [{"type": "Button", "name": "КнопкаЯвная", "title": "Кнопка"}],
+                },
+                "items": [
+                    {"type": "InputField", "name": "КолонкаПоле", "title": "Поле", "note": "Импорт"},
+                    {"type": "InputField", "name": "КолонкаЗначение", "title": "Значение"},
+                ],
+            },
+        ])
+        server = self.make_server(model)
+        before = text(model)
+
+        # Палитра и действия заблокированы на самой таблице (добавление внутрь), виртуальной/явной панели и потомках
+        for key in ("ОтборАвто", "ОтборАвтоКоманднаяПанель", "ОтборЯвный", "ОтборЯвныйКоманднаяПанель",
+                    "КнопкаЯвная", "КолонкаПоле"):
+            res = page(server, [f"tree:{key}", f"ctx:{key}"])
+            self.assertEqual(res["errors"], [], key)
+            self.assertEqual(res["palette"]["kinds"], [], key)
+            if key not in ("ОтборАвто", "ОтборЯвный"):
+                self.assertIn("delete-", res["palette"]["actions"], key)
+                self.assertIn("up-", res["palette"]["actions"], key)
+                self.assertIn("down-", res["palette"]["actions"], key)
+                self.assertIn("note-", res["palette"]["actions"], key)
+                self.assertFalse(any(a.startswith("fill") for a in res["palette"]["actions"]), key)
+                self.assertEqual([p["prop"] for p in res["props"]], res["unavailableProps"], key)
+                self.assertTrue(res["unavailableProps"], key)
+                self.assertTrue(all("value" not in p and "checked" not in p for p in res["props"]), key)
+                self.assertIsNone(res["fillStandard"], key)
+
+        # Попытки удаления, перемещения, перетаскивания, правки свойств и примечаний не меняют JSON модели
+        for actions in (
+            ["tree:ОтборАвтоКоманднаяПанель", "set:autoFill=false"],
+            ["tree:КолонкаПоле", "set:title=Другое"],
+            ["tree:КолонкаПоле", "delete"],
+            ["tree:КнопкаЯвная", "delete"],
+            ["tree:КолонкаЗначение", "move:up"],
+            ["tree:КолонкаПоле", "move:down"],
+            ["drag:КолонкаПоле>Форма@inside"],
+            ["drag:ПолеСтрока>ОтборАвто@inside"],
+            ["drag:ПолеСтрока>ОтборЯвный@inside"],
+            ["tree:КолонкаПоле", "ctrl-tree:КолонкаЗначение", "delete"],
+            ["tree:КолонкаПоле", "ctrl-tree:КолонкаЗначение", "set:visible=false"],
+            ["tree:ПолеСтрока", "ctrl-tree:КолонкаПоле", "set:visible=false"],
+            ["tree:КолонкаПоле", "right:notes", "note-set:КолонкаПоле=Перезаписано"],
+        ):
+            res = page(server, actions)
+            self.assertEqual(text(res["model"]), before, str(actions))
+            self.assertEqual(res["undo"], 0, str(actions))
+
+
 if __name__ == "__main__":
     unittest.main()

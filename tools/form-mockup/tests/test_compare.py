@@ -321,5 +321,68 @@ class CliTest(unittest.TestCase):
         self.assertIn("макет: ", result.stdout)
 
 
+class DcsCompareTest(unittest.TestCase):
+    """Сверка СКД-таблиц: пустая автопанель по умолчанию и канонизация русского пути."""
+
+    def dcs_model(self, data_path, command_bar=None, items=None):
+        tbl = {"type": "Table", "name": "Отбор", "dataPath": data_path, "representation": "Tree"}
+        if items is not None:
+            tbl["items"] = items
+        if command_bar is not None:
+            tbl["commandBar"] = command_bar
+        return {
+            "version": 1,
+            "attributes": [{"name": "Компоновщик", "valueType": "DataCompositionSettingsComposer"}],
+            "form": {"title": "Отчет", "items": [tbl]},
+        }
+
+    def test_empty_default_autobar_matches_missing(self):
+        mockup = self.dcs_model("Компоновщик.Settings.Filter")
+        form = self.dcs_model(
+            "Компоновщик.Settings.Filter",
+            command_bar={"type": "AutoCommandBar", "name": "ОтборКоманднаяПанель", "autoFill": True, "items": []},
+            items=[],
+        )
+        result = run(mockup, form)
+        self.assertEqual(details(result), [])
+        self.assertEqual(result.refinements, [])
+
+    def test_russian_and_english_dcs_paths_match(self):
+        mockup = self.dcs_model("Компоновщик.Настройки.Отбор")
+        form = self.dcs_model("Компоновщик.Settings.Filter")
+        self.assertEqual(details(run(mockup, form)), [])
+
+    def test_dcs_changes_preserved(self):
+        # Смена Filter -> Order
+        left = self.dcs_model("Компоновщик.Settings.Filter")
+        right = self.dcs_model("Компоновщик.Settings.Order")
+        self.assertEqual(len(run(left, right).changes), 1)
+
+        # Пустая автопанель с autoFill=false не считается панелью по умолчанию
+        no_fill = self.dcs_model(
+            "Компоновщик.Settings.Filter",
+            command_bar={"type": "AutoCommandBar", "name": "ОтборКоманднаяПанель", "autoFill": False, "items": []},
+        )
+        self.assertEqual([(c.name, c.what) for c in run(left, no_fill).changes],
+                         [("ОтборКоманднаяПанель", "Добавлен")])
+
+        # Явная кнопка в панели не считается пустой панелью
+        with_btn = self.dcs_model(
+            "Компоновщик.Settings.Filter",
+            command_bar={"type": "AutoCommandBar", "name": "ОтборКоманднаяПанель",
+                         "items": [{"type": "Button", "name": "Кнопка", "title": "Кнопка"}]},
+        )
+        self.assertEqual([(c.name, c.what) for c in run(left, with_btn).changes],
+                         [("ОтборКоманднаяПанель", "Добавлен")])
+
+        # Две явные панели таблицы сравниваются штатно
+        explicit_true = self.dcs_model(
+            "Компоновщик.Settings.Filter",
+            command_bar={"type": "AutoCommandBar", "name": "ОтборКоманднаяПанель", "autoFill": True, "items": []},
+        )
+        self.assertEqual(details(run(explicit_true, no_fill)),
+                         [("ОтборКоманднаяПанель", "Изменен", ["Автозаполнение: Да → Нет"])])
+
+
 if __name__ == "__main__":
     unittest.main()

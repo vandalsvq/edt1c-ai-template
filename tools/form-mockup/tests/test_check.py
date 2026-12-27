@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from fmlib import SCHEMA_PATH  # noqa: E402
+from fmlib.attributes import Paths, dcs_kind, dcs_title, path_title  # noqa: E402
 from fmlib.model import check, load_model  # noqa: E402
 from fmlib.schema import SchemaError, SchemaValidator  # noqa: E402
 
@@ -99,6 +100,111 @@ class CheckCommandTest(unittest.TestCase):
         result = self.run_check(Path(__file__))
         self.assertEqual(result.returncode, 2)
         self.assertIn("не JSON", result.stderr)
+
+
+class DcsCheckTest(unittest.TestCase):
+    """Проверка `check` и `Paths.members()` для таблиц СКД (`Filter`, `Order`, `Selection`)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.validator = SchemaValidator.from_file(SCHEMA_PATH)
+
+    def composer_model(self, items, attributes=None):
+        model = {"version": 1, "form": {"title": "Отчет", "items": items}}
+        if attributes is not None:
+            model["attributes"] = attributes
+        return model
+
+    def test_dcs_tables_without_columns_are_clean(self):
+        attrs = [{"name": "КомпоновщикНастроек", "valueType": "DataCompositionSettingsComposer"}]
+        items = [
+            {"type": "Table", "name": "Отбор", "dataPath": "КомпоновщикНастроек.Settings.Filter", "items": []},
+            {"type": "Table", "name": "Порядок", "dataPath": "КомпоновщикНастроек.Settings.Order"},
+            {"type": "Table", "name": "Выбор", "dataPath": "КомпоновщикНастроек.Настройки.Выбор", "items": []},
+        ]
+        self.assertEqual(check(self.composer_model(items, attrs), self.validator), [])
+        # Минимальная ручная модель без ключа `attributes`: распознается по 3-сегментному пути
+        self.assertEqual(check(self.composer_model(items), self.validator), [])
+
+    def test_dcs_explicit_columns_paths_are_clean(self):
+        attrs = [{"name": "Компоновщик", "valueType": "DataCompositionSettingsComposer"}]
+        items = [{
+            "type": "Table", "name": "Отбор", "dataPath": "Компоновщик.Settings.Filter",
+            "items": [
+                {"type": "CheckBoxField", "name": "ОтборИспользование", "dataPath": "Компоновщик.Settings.Filter.Use"},
+                {"type": "InputField", "name": "ОтборПоле", "dataPath": "Компоновщик.Settings.Filter.LeftValue"},
+            ],
+        }, {
+            "type": "Table", "name": "Порядок", "dataPath": "Компоновщик.Настройки.Порядок",
+            "items": [
+                {"type": "InputField", "name": "ПорядокПоле", "dataPath": "Компоновщик.Настройки.Порядок.Поле"},
+            ],
+        }]
+        self.assertEqual(check(self.composer_model(items, attrs), self.validator), [])
+
+    def test_negative_and_boundary_cases(self):
+        # Неверный тип реквизита
+        wrong_type = self.composer_model(
+            [{"type": "Table", "name": "Отбор", "dataPath": "Компоновщик.Settings.Filter", "items": []}],
+            [{"name": "Компоновщик", "valueType": "ValueTable"}],
+        )
+        self.assertEqual({issue.code for issue in check(wrong_type, self.validator)}, {"table-no-columns"})
+
+        # Пустой список `attributes: []`
+        empty_attrs = self.composer_model(
+            [{"type": "Table", "name": "Отбор", "dataPath": "Компоновщик.Settings.Filter", "items": []}],
+            [],
+        )
+        self.assertEqual({issue.code for issue in check(empty_attrs, self.validator)}, {"table-no-columns", "data-path"})
+
+        # Лишний 4-й сегмент пути у таблицы без колонок
+        four_segments = self.composer_model(
+            [{"type": "Table", "name": "Отбор", "dataPath": "Компоновщик.Settings.Filter.Use", "items": []}],
+            [{"name": "Компоновщик", "valueType": "DataCompositionSettingsComposer"}],
+        )
+        self.assertEqual([issue.code for issue in check(four_segments, self.validator)], ["table-no-columns"])
+
+        # Несуществующая русская колонка у СКД-таблицы
+        bad_col = self.composer_model(
+            [{"type": "Table", "name": "Отбор", "dataPath": "Компоновщик.Настройки.Отбор",
+              "items": [{"type": "InputField", "name": "К", "dataPath": "Компоновщик.Настройки.Отбор.ЧужоеПоле"}]}],
+            [{"name": "Компоновщик", "valueType": "DataCompositionSettingsComposer"}],
+        )
+        self.assertEqual([issue.code for issue in check(bad_col, self.validator)], ["data-path"])
+
+    def test_paths_members_direct_and_path_title_scope(self):
+        attrs = [
+            {"name": "Компоновщик", "valueType": "DataCompositionSettingsComposer"},
+            {"name": "Таблица", "valueType": "ValueTable", "columns": [{"name": "Filter", "valueType": "String"}]},
+        ]
+        paths = Paths(attrs, {})
+        root_members = paths.members(attrs[0])
+        self.assertEqual(set(root_members), {"Settings"})
+        settings_members = paths.members(root_members["Settings"])
+        self.assertEqual(set(settings_members), {"Filter", "Order", "Selection"})
+
+        expected = {
+            "Filter": {
+                "Use", "LeftValuePicture", "LeftValue", "ComparisonType", "RightValuePicture", "RightValue",
+                "Date", "GroupType", "Application", "ViewMode", "Presentation",
+                "Использование", "КартинкаЛевогоЗначения", "ЛевоеЗначение", "ВидСравнения", "КартинкаПравогоЗначения",
+                "ПравоеЗначение", "Дата", "ТипГруппы", "Применение", "РежимОтображения", "Представление",
+            },
+            "Order": {"Use", "FieldPicture", "Field", "OrderType", "Использование", "КартинкаПоля", "Поле", "ТипУпорядочивания"},
+            "Selection": {
+                "Use", "FieldPicture", "Field", "TitlePicture", "Title", "Placement",
+                "Использование", "КартинкаПоля", "Поле", "КартинкаЗаголовка", "Заголовок", "Расположение",
+            },
+        }
+        for kind, cols in expected.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(set(paths.members(settings_members[kind])), cols)
+
+        self.assertEqual(dcs_kind("Компоновщик.Settings.Filter", attrs), "Filter")
+        self.assertEqual(dcs_title("Компоновщик.Настройки.Порядок", attrs), "Порядок")
+        # Вне СКД слово `Filter` не переводится как «Отбор»
+        self.assertEqual(path_title(paths, "Таблица.Filter"), "Filter")
+        self.assertEqual(path_title(paths, "Компоновщик.Settings.Selection"), "Выбор")
 
 
 if __name__ == "__main__":
