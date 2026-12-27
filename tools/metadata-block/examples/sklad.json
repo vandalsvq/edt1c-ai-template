@@ -290,7 +290,8 @@
           "name": "Комментарий",
           "synonym": "Комментарий",
           "type": "String",
-          "length": 0
+          "length": 0,
+          "fillChecking": "DontCheck"
         }
       ],
       "tabularSections": [
