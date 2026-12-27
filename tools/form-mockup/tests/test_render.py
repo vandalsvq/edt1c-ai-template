@@ -17,8 +17,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from fmlib import DICTIONARY_PATH, render  # noqa: E402
+from fmlib import DICTIONARY_PATH, pictures, render  # noqa: E402
 from fmlib.dictionary import load_dictionary  # noqa: E402
+from fmlib.importer import import_form  # noqa: E402
 from fmlib.model import load_model  # noqa: E402
 from support import temp_dir  # noqa: E402
 
@@ -874,6 +875,259 @@ class RenderFixesTest(unittest.TestCase):
         for name in ("Снизу", "Сверху", "Слева", "Переключатель"):
             frame = found[name]["tip"]
             self.assertGreater(frame[2] - frame[0], 250, (name, frame))
+
+
+@unittest.skipUnless(CHROME, "Chrome не найден")
+class DcsRenderTest(unittest.TestCase):
+    """Рендерер: таблицы СКД (Filter, Order, Selection), меню «Еще», дерево во второй колонке,
+    флаги/исключения и переполнение панели."""
+
+    def setUp(self):
+        self.folder = Path(temp_dir(prefix="formmockup-dcs-render-"))
+
+    def tearDown(self):
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def build_with_std(self, model: dict, name: str) -> Path:
+        data = json.loads(json.dumps(model))
+        found = dict(data.get("pictures") or {})
+        pictures.add_std(found, pictures.referencing(data), pictures.std_source())
+        if found:
+            data["pictures"] = found
+        path = self.folder / f"{name}.json"
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return build(path, self.folder)
+
+    def dom(self, model: dict, name: str, actions=None) -> str:
+        html_path = self.build_with_std(model, name)
+        url = html_path.resolve().as_uri() + "#" + render.state_hash(static=False, actions=actions)
+        raw = render.run_chrome(CHROME, ["--window-size=1600,1200", "--virtual-time-budget=3000", "--dump-dom", url])
+        return re.sub(r"<script.*?</script>|<style.*?</style>", "", raw, flags=re.S)
+
+    def dcs_model(self, tables):
+        return {
+            "version": 1,
+            "attributes": [{"name": "КомпоновщикНастроек", "valueType": "DataCompositionSettingsComposer"}],
+            "form": {"title": "СКД", "formKind": "DataProcessorForm", "items": tables},
+        }
+
+    def test_filter_order_selection_columns_panel_and_tree(self):
+        model = self.dcs_model([
+            {
+                "type": "Table", "name": "Отбор", "dataPath": "КомпоновщикНастроек.Settings.Filter",
+                "representation": "Tree", "titleLocation": "None",
+                "sample": [
+                    ["true", "Группа И"],
+                    ["true", "  Количество", "Больше", "0"],
+                    ["false", "  Номенклатура", "В списке", "Стол"],
+                ],
+            },
+            {
+                "type": "Table", "name": "ОтборПлоский", "dataPath": "КомпоновщикНастроек.Settings.Filter",
+                "representation": "Tree", "titleLocation": "None",
+                "sample": [
+                    ["true", "Количество", "Больше", "0"],
+                    ["false", "Номенклатура", "В списке", "Стол"],
+                ],
+            },
+            {
+                "type": "Table", "name": "Порядок", "dataPath": "КомпоновщикНастроек.Settings.Order",
+                "titleLocation": "None", "searchStringLocation": "Auto",
+                "sample": [["true", "Контрагент", "По возрастанию"], ["false", "Дата", "По убыванию"]],
+            },
+            {
+                "type": "Table", "name": "Выбор", "dataPath": "КомпоновщикНастроек.Settings.Selection",
+                "representation": "Tree", "titleLocation": "None",
+                "sample": [["true", "Основные данные"], ["false", "  Склад"]],
+            },
+        ])
+        html_path = self.build_with_std(model, "all")
+        layout = render.measure(CHROME, html_path)
+        self.assertEqual(layout.errors, [])
+
+        dom = self.dom(model, "all-dom")
+        # Строки поиска нет ни у одной из таблиц (включая Order с representation List)
+        self.assertNotIn("fm-search", dom)
+
+        # Отбор с группой: колонки, панель, дерево во 2-й колонке, группа - цельной строкой (grid-column: 2 / 5)
+        filter_block = re.search(r'data-name="Отбор".*?(?=data-name="ОтборПлоский")', dom, re.S).group(0)
+        self.assertEqual(re.findall(r'class="fm-th"[^>]*><span[^>]*>([^<]*)<', filter_block),
+                         ["", "Поле", "Вид сравнения", "Значение"])
+        self.assertEqual(re.findall(r'data-command="StandardCommand\.([^"]+)"', filter_block),
+                         ["AddFilterItem", "GroupFilterItems", "Delete", "MoveUp", "MoveDown",
+                          "UserSettingItemProperties"])
+        grid = re.search(r'class="fm-table-grid"[^>]*style="[^"]*grid-template-columns: ([^;"]+)', filter_block).group(1)
+        cols = re.findall(r"minmax\([^)]+\)", grid)
+        self.assertNotIn("max-content", cols[0])
+        self.assertTrue(cols[1].startswith("minmax(max-content,"), grid)
+        # 1-я строка (группа): 2 ячейки (флажок + объединенная строка 2/5 с иконкой раскрытия); 2-я и 3-я - по 4 ячейки
+        cells = re.findall(r'<div class="fm-td([^"]*)"([^>]*)>(.*?)</div>(?=<div class="fm-td|<div class="fm-table-empty|</div>)',
+                           filter_block, re.S)
+        self.assertEqual(len(cells), 2 + 4 + 4)
+        self.assertIn("fm-check", cells[0][2])
+        self.assertIn("fm-dcs-group", cells[1][0])
+        self.assertTrue("grid-column: 2 / 5" in cells[1][1] or "grid-area: 2 / 2 / auto / 5" in cells[1][1],
+                        cells[1][1])
+        self.assertIn("<svg", cells[1][2])
+        self.assertIn("Группа И", cells[1][2])
+        self.assertIn("fm-tree-child", cells[3][0])
+        self.assertIn("Количество", cells[3][2])
+        self.assertIn("fm-tree-child", cells[7][0])
+        self.assertIn("Номенклатура", cells[7][2])
+
+        # Плоский Отбор: без ложных групп и отступов дерева
+        flat_block = re.search(r'data-name="ОтборПлоский".*?(?=data-name="Порядок")', dom, re.S).group(0)
+        self.assertNotIn("fm-dcs-group", flat_block)
+        self.assertNotIn("fm-tree-child", flat_block)
+
+        # Порядок: колонки и панель
+        order_block = re.search(r'data-name="Порядок".*?(?=data-name="Выбор")', dom, re.S).group(0)
+        self.assertEqual(re.findall(r'class="fm-th"[^>]*><span[^>]*>([^<]*)<', order_block),
+                         ["", "Поле", "Направление сортировки"])
+        self.assertEqual(re.findall(r'data-command="StandardCommand\.([^"]+)"', order_block),
+                         ["AddOrderItem", "AddAutoOrderItem", "Delete", "MoveUp", "MoveDown",
+                          "UserSettingItemProperties"])
+        self.assertIn("Контрагент", order_block)
+        self.assertIn("По убыванию", order_block)
+
+        # Выбор: колонки, панель, дерево во 2-й колонке
+        sel_block = re.search(r'data-name="Выбор".*', dom, re.S).group(0)
+        self.assertEqual(re.findall(r'class="fm-th"[^>]*><span[^>]*>([^<]*)<', sel_block), ["", "Поле"])
+        self.assertEqual(re.findall(r'data-command="StandardCommand\.([^"]+)"', sel_block),
+                         ["AddSelectedField", "GroupSelectedFields", "Delete", "MoveUp", "MoveDown",
+                          "UserSettingItemProperties"])
+        sel_cells = re.findall(r'<div class="fm-td([^"]*)"[^>]*>(.*?)</div>(?=<div class="fm-td|<div class="fm-table-empty|</div>)',
+                               sel_block, re.S)
+        self.assertIn("<svg", sel_cells[1][1])
+        self.assertIn("fm-tree-child", sel_cells[3][0])
+
+    def test_more_menu_sections_and_user_props_icon(self):
+        cases = [
+            ("Отбор", "КомпоновщикНастроек.Settings.Filter", "ОтборКоманднаяПанель",
+             ["Добавить новый элемент", "Добавить новую группу", "Сгруппировать условия", "Разгруппировать",
+              "Скопировать", "Изменить", "Удалить", "Переместить вверх", "Переместить вниз",
+              "Использовать в качестве значения поле", "Подробно", "Установить представление...",
+              "Свойства элемента пользовательских настроек", "Установить пометки", "Снять пометки"], 5),
+            ("Порядок", "КомпоновщикНастроек.Settings.Order", "ПорядокКоманднаяПанель",
+             ["Добавить новый элемент порядка", "Добавить новый авто элемент порядка",
+              "Скопировать", "Изменить", "Удалить", "Переместить вверх", "Переместить вниз",
+              "Развернуть", "Свойства элемента пользовательских настроек",
+              "Установить пометки", "Снять пометки"], 4),
+            ("Выбор", "КомпоновщикНастроек.Settings.Selection", "ВыборКоманднаяПанель",
+             ["Добавить новое поле", "Добавить новую группу", "Добавить новое авто поле",
+              "Сгруппировать поля", "Разгруппировать", "Скопировать", "Изменить", "Удалить",
+              "Переместить вверх", "Переместить вниз", "Развернуть", "Установить заголовок...",
+              "Свойства элемента пользовательских настроек", "Установить пометки", "Снять пометки"], 5),
+        ]
+        for name, path, bar_name, expected_items, sep_count in cases:
+            with self.subTest(table=name):
+                model = self.dcs_model([{"type": "Table", "name": name, "dataPath": path}])
+                dom = self.dom(model, f"more-{name}", actions=[f"more:{bar_name}"])
+                menu = re.search(r'<div class="fm-menu"[^>]*>.*</div>', dom, re.S)
+                self.assertIsNotNone(menu)
+                texts = re.findall(r'<span class="fm-menu-text">([^<]+)<', menu.group(0))
+                self.assertEqual(texts, expected_items)
+                self.assertEqual(menu.group(0).count("fm-menu-sep"), sep_count)
+                # SVG-пиктограмма у пункта «Свойства элемента пользовательских настроек»
+                props_row = re.search(
+                    r'<div class="fm-menu-item">.*?Свойства элемента пользовательских настроек.*?</div>',
+                    menu.group(0), re.S,
+                )
+                self.assertIsNotNone(props_row)
+                self.assertIn("<svg", props_row.group(0))
+                self.assertNotIn("fm-picture-stub", menu.group(0))
+
+    def test_flags_excluded_and_explicit_columns(self):
+        model = self.dcs_model([
+            {
+                "type": "Table", "name": "Ограничен", "dataPath": "КомпоновщикНастроек.Settings.Filter",
+                "changeRowSet": False, "changeRowOrder": False, "excludedCommands": ["SetPresentation"],
+            },
+            {
+                "type": "Table", "name": "БезСтрелокНаПанели", "dataPath": "КомпоновщикНастроек.Settings.Order",
+                "excludedCommands": ["ShowRowRearrangement"],
+            },
+            {
+                "type": "Table", "name": "ЯвныеКолонки", "dataPath": "КомпоновщикНастроек.Settings.Filter",
+                "representation": "Tree",
+                "items": [
+                    {"type": "CheckBoxField", "name": "ЯвныеФлаг", "title": "Вкл"},
+                    {"type": "InputField", "name": "ЯвныеПоле", "title": "Поле отбора"},
+                ],
+                "sample": [["true", "Номенклатура"], ["false", "Склад"]],
+            },
+        ])
+        dom = self.dom(model, "flags")
+        limited = re.search(r'data-name="Ограничен".*?(?=data-name="БезСтрелокНаПанели")', dom, re.S).group(0)
+        self.assertEqual(re.findall(r'data-command="StandardCommand\.([^"]+)"', limited),
+                         ["UserSettingItemProperties"])
+
+        # В «Еще» у ограниченного Отбора остаются только Change, UseFieldAsValue, Detailed,
+        # UserSettingItemProperties, CheckAll, UncheckAll
+        limited_more = self.dom(model, "flags-more", actions=["more:ОграниченКоманднаяПанель"])
+        limited_menu = re.search(r'<div class="fm-menu"[^>]*>.*</div>', limited_more, re.S).group(0)
+        self.assertEqual(re.findall(r'<span class="fm-menu-text">([^<]+)<', limited_menu),
+                         ["Изменить", "Использовать в качестве значения поле", "Подробно",
+                          "Свойства элемента пользовательских настроек", "Установить пометки", "Снять пометки"])
+
+        # ShowRowRearrangement убирает стрелки с панели, сохраняя в меню «Еще»
+        no_arrows = re.search(r'data-name="БезСтрелокНаПанели".*?(?=data-name="ЯвныеКолонки")', dom, re.S).group(0)
+        panel_cmds = re.findall(r'data-command="StandardCommand\.([^"]+)"', no_arrows)
+        self.assertNotIn("MoveUp", panel_cmds)
+        self.assertNotIn("MoveDown", panel_cmds)
+        no_arrows_more = self.dom(model, "arrows-more", actions=["more:БезСтрелокНаПанелиКоманднаяПанель"])
+        self.assertIn("Переместить вверх", re.search(r'<div class="fm-menu"[^>]*>.*</div>', no_arrows_more, re.S).group(0))
+
+        # Явные колонки рисуются как заданы; дерево - в 1-й колонке
+        explicit_block = re.search(r'data-name="ЯвныеКолонки".*', dom, re.S).group(0)
+        self.assertEqual(re.findall(r'class="fm-th[^"]*"[^>]*><span[^>]*>([^<]*)<', explicit_block),
+                         ["Вкл", "Поле отбора"])
+        grid = re.search(r'class="fm-table-grid"[^>]*style="[^"]*grid-template-columns: ([^;"]+)', explicit_block).group(1)
+        self.assertTrue(grid.startswith("minmax(max-content,"), grid)
+
+    def test_narrow_panel_overflow_hides_user_props_into_more(self):
+        model = {
+            "version": 1,
+            "attributes": [{"name": "КомпоновщикНастроек", "valueType": "DataCompositionSettingsComposer"}],
+            "form": {
+                "title": "Узкий отбор", "formKind": "DataProcessorForm", "width": 60,
+                "items": [{"type": "Table", "name": "Отбор", "dataPath": "КомпоновщикНастроек.Settings.Filter",
+                           "representation": "Tree", "width": 60}],
+            },
+        }
+        html_path = self.build_with_std(model, "narrow-dcs")
+        layout = render.measure(CHROME, html_path)
+        self.assertEqual(layout.errors, [])
+        self.assertTrue(any("в «Еще» ушли" in note and "Свойства элемента пользовательских настроек" in note
+                            for note in layout.notes), layout.notes)
+        dom = self.dom(model, "narrow-dcs-more", actions=["more:ОтборКоманднаяПанель"])
+        bar = re.search(r'data-name="ОтборКоманднаяПанель".*?(?=class="fm-table-view")', dom, re.S).group(0)
+        props_btn = re.search(r'<span[^>]*data-command="StandardCommand\.UserSettingItemProperties"[^>]*>', bar)
+        self.assertIsNotNone(props_btn)
+        self.assertIn('data-overflow="1"', props_btn.group(0))
+        menu = re.search(r'<div class="fm-menu"[^>]*>.*</div>', dom, re.S).group(0)
+        self.assertIn("Свойства элемента пользовательских настроек", menu)
+
+    def test_custom_dynamic_list_auto_panel_and_more(self):
+        model = {
+            "version": 1,
+            "attributes": [{"name": "Список", "valueType": "DynamicList"}],
+            "form": {
+                "title": "Список с запросом", "formKind": "DataProcessorForm",
+                "items": [{
+                    "type": "Table", "name": "Список", "dataPath": "Список",
+                    "items": [{"type": "LabelField", "name": "СписокСсылка", "dataPath": "Список.Ref"}],
+                }],
+            },
+        }
+        dom = self.dom(model, "custom-dl", actions=["more:СписокКоманднаяПанель"])
+        bar = re.search(r'data-name="СписокКоманднаяПанель".*?(?=class="fm-table-view")', dom, re.S).group(0)
+        self.assertEqual(re.findall(r'data-command="StandardCommand\.([^"]+)"', bar), [])
+        menu = re.search(r'<div class="fm-menu"[^>]*>.*</div>', dom, re.S).group(0)
+        self.assertEqual(re.findall(r'<span class="fm-menu-text">([^<]+)<', menu),
+                         ["Найти по текущему значению", "Расширенный поиск", "Отменить поиск",
+                          "Обновить", "Настроить список...", "Вывести список..."])
+        self.assertNotIn("fm-picture-stub", menu)
 
 
 if __name__ == "__main__":

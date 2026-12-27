@@ -28,6 +28,7 @@ from fmlib.import_designer import read as read_designer  # noqa: E402
 from fmlib.metadata import clean_path, long_path, split_name  # noqa: E402
 from fmlib.model import check  # noqa: E402
 from fmlib.schema import SchemaValidator  # noqa: E402
+from fmlib.tables import elements_table  # noqa: E402
 from support import temp_dir  # noqa: E402
 
 CLI = ROOT / "formmockup.py"
@@ -893,6 +894,237 @@ class OneReadingTest(unittest.TestCase):
             model = import_form(path)[0]
         values = [item if not isinstance(item, dict) else item.get("value") for item in model["form"]["items"][0]["choiceList"]]
         self.assertEqual(values, ["Active", "Passive"])
+
+
+EDT_DCS_TABLES = """<?xml version="1.0" encoding="UTF-8"?>
+<form:Form xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:form="http://g5.1c.ru/v8/dt/form">
+  <items xsi:type="form:Table">
+    <name>Отбор</name><visible>true</visible><enabled>true</enabled>
+    <dataPath xsi:type="form:DataPath"><segments>Компоновщик.Settings.Filter</segments></dataPath>
+    <titleLocation>None</titleLocation>
+    <representation>Tree</representation>
+    <autoCommandBar><name>ОтборКоманднаяПанель</name><autoFill>true</autoFill></autoCommandBar>
+    <excludedCommands>SetPresentation</excludedCommands>
+    <excludedCommands>UserSettingItemProperties</excludedCommands>
+    <excludedCommands>List</excludedCommands>
+    <excludedCommands>HierarchicalList</excludedCommands>
+    <excludedCommands>Tree</excludedCommands>
+    <excludedCommands>ShowRowRearrangement</excludedCommands>
+    <changeRowSet>true</changeRowSet><changeRowOrder>true</changeRowOrder>
+  </items>
+  <items xsi:type="form:Table">
+    <name>Порядок</name><visible>true</visible><enabled>true</enabled>
+    <dataPath xsi:type="form:DataPath"><segments>Компоновщик.Settings.Order</segments></dataPath>
+    <titleLocation>None</titleLocation>
+    <autoCommandBar><name>ПорядокКоманднаяПанель</name><autoFill>true</autoFill></autoCommandBar>
+    <excludedCommands>EndEdit</excludedCommands>
+    <changeRowSet>true</changeRowSet><changeRowOrder>true</changeRowOrder>
+  </items>
+  <items xsi:type="form:Table">
+    <name>Выбор</name><visible>true</visible><enabled>true</enabled>
+    <dataPath xsi:type="form:DataPath"><segments>Компоновщик.Settings.Selection</segments></dataPath>
+    <titleLocation>None</titleLocation>
+    <representation>Tree</representation>
+    <autoCommandBar><name>ВыборКоманднаяПанель</name><autoFill>true</autoFill></autoCommandBar>
+    <changeRowSet>true</changeRowSet><changeRowOrder>true</changeRowOrder>
+  </items>
+  <attributes>
+    <name>Компоновщик</name><id>1</id>
+    <valueType><types>DataCompositionSettingsComposer</types></valueType>
+  </attributes>
+</form:Form>
+"""
+
+DESIGNER_DCS_TABLES = """<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core"
+    xmlns:dcsset="http://v8.1c.ru/8.1/data-composition-system/settings" version="2.20">
+  <ChildItems>
+    <Table name="Отбор" id="1">
+      <DataPath>Компоновщик.Settings.Filter</DataPath>
+      <Representation>Tree</Representation>
+      <CommandSet>
+        <ExcludedCommand>SetPresentation</ExcludedCommand>
+        <ExcludedCommand>UserSettingItemProperties</ExcludedCommand>
+        <ExcludedCommand>List</ExcludedCommand>
+        <ExcludedCommand>HierarchicalList</ExcludedCommand>
+        <ExcludedCommand>Tree</ExcludedCommand>
+        <ExcludedCommand>ShowRowRearrangement</ExcludedCommand>
+      </CommandSet>
+      <AutoCommandBar name="ОтборКоманднаяПанель" id="2"/>
+    </Table>
+    <Table name="Порядок" id="3">
+      <DataPath>Компоновщик.Settings.Order</DataPath>
+      <Representation>List</Representation>
+      <CommandSet><ExcludedCommand>EndEdit</ExcludedCommand></CommandSet>
+      <AutoCommandBar name="ПорядокКоманднаяПанель" id="4"/>
+    </Table>
+    <Table name="Выбор" id="5">
+      <DataPath>Компоновщик.Settings.Selection</DataPath>
+      <Representation>Tree</Representation>
+      <AutoCommandBar name="ВыборКоманднаяПанель" id="6"/>
+    </Table>
+  </ChildItems>
+  <Attributes>
+    <Attribute name="Компоновщик" id="1"><Type><v8:Type>dcsset:SettingsComposer</v8:Type></Type></Attribute>
+  </Attributes>
+</Form>
+"""
+
+EDT_DCS_EXPLICIT_COLUMNS = """<?xml version="1.0" encoding="UTF-8"?>
+<form:Form xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:form="http://g5.1c.ru/v8/dt/form">
+  <items xsi:type="form:Table">
+    <name>Отбор</name><visible>true</visible><enabled>true</enabled>
+    <dataPath xsi:type="form:DataPath"><segments>Компоновщик.Settings.Filter</segments></dataPath>
+    <items xsi:type="form:FormField">
+      <name>Использование</name><visible>true</visible><enabled>true</enabled><type>CheckBoxField</type>
+      <title><key>ru</key><value>Использование</value></title>
+      <dataPath xsi:type="form:DataPath"><segments>Компоновщик.Settings.Filter.Use</segments></dataPath>
+    </items>
+    <items xsi:type="form:FormField">
+      <name>Поле</name><visible>true</visible><enabled>true</enabled><type>InputField</type>
+      <title><key>ru</key><value>Поле</value></title>
+      <dataPath xsi:type="form:DataPath"><segments>Компоновщик.Settings.Filter.LeftValue</segments></dataPath>
+    </items>
+  </items>
+  <attributes>
+    <name>Компоновщик</name><id>1</id>
+    <valueType><types>DataCompositionSettingsComposer</types></valueType>
+  </attributes>
+</form:Form>
+"""
+
+DESIGNER_DCS_COMMAND_SOURCE = """<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core"
+    xmlns:dcsset="http://v8.1c.ru/8.1/data-composition-system/settings" version="2.20">
+  <ChildItems>
+    <CommandBar name="ПанельОтбора" id="1">
+      <CommandSource>Item.Отбор</CommandSource>
+      <ChildItems>
+        <Button name="КнопкаДобавить" id="2">
+          <Type>CommandBarButton</Type>
+          <CommandName>Form.Item.Отбор.StandardCommand.AddFilterItem</CommandName>
+          <Title><v8:item><v8:lang>ru</v8:lang><v8:content>Добавить</v8:content></v8:item></Title>
+        </Button>
+      </ChildItems>
+    </CommandBar>
+    <Table name="Отбор" id="3">
+      <DataPath>Компоновщик.Settings.Filter</DataPath>
+      <Representation>Tree</Representation>
+      <CommandBarLocation>None</CommandBarLocation>
+      <CommandSet><ExcludedCommand>SetPresentation</ExcludedCommand></CommandSet>
+      <AutoCommandBar name="ОтборКоманднаяПанель" id="4"/>
+    </Table>
+    <CommandBar name="ПанельОграниченная" id="5">
+      <CommandSource>Item.Порядок</CommandSource>
+    </CommandBar>
+    <Table name="Порядок" id="6">
+      <DataPath>Компоновщик.Settings.Order</DataPath>
+      <Representation>List</Representation>
+      <CommandBarLocation>None</CommandBarLocation>
+      <ChangeRowSet>false</ChangeRowSet>
+      <ChangeRowOrder>false</ChangeRowOrder>
+      <AutoCommandBar name="ПорядокКоманднаяПанель" id="7"/>
+    </Table>
+  </ChildItems>
+  <Attributes>
+    <Attribute name="Компоновщик" id="1"><Type><v8:Type>dcsset:SettingsComposer</v8:Type></Type></Attribute>
+  </Attributes>
+</Form>
+"""
+
+
+class DcsImportTest(unittest.TestCase):
+    """Импорт таблиц СКД (`Filter`, `Order`, `Selection`) из EDT и выгрузки конфигуратора."""
+
+    def test_edt_and_designer_dcs_tables(self):
+        validator = SchemaValidator.from_file(SCHEMA_PATH)
+        with tempfile.TemporaryDirectory(prefix="formmockup-dcs-") as folder:
+            for filename, content in (("Form.form", EDT_DCS_TABLES), ("Form.xml", DESIGNER_DCS_TABLES)):
+                with self.subTest(format=filename):
+                    path = Path(folder) / filename
+                    path.write_text(content, encoding="utf-8")
+                    model, report = import_form(path)
+                    self.assertEqual(report.unrecognized, 0, report.lines())
+                    self.assertEqual(check(model, validator), [])
+                    items = {name: node for name, (node, _) in nodes(model).items()}
+                    self.assertEqual(items["Отбор"]["title"], "Отбор")
+                    self.assertEqual(items["Порядок"]["title"], "Порядок")
+                    self.assertEqual(items["Выбор"]["title"], "Выбор")
+                    self.assertEqual(items["Отбор"]["excludedCommands"],
+                                     ["HierarchicalList", "List", "SetPresentation", "ShowRowRearrangement",
+                                      "Tree", "UserSettingItemProperties"])
+                    self.assertEqual(items["Порядок"]["excludedCommands"], ["EndEdit"])
+                    self.assertEqual(items["Отбор"]["items"], [])
+
+    def test_explicit_columns_preserved(self):
+        validator = SchemaValidator.from_file(SCHEMA_PATH)
+        with tempfile.TemporaryDirectory(prefix="formmockup-dcs-") as folder:
+            path = Path(folder) / "Form.form"
+            path.write_text(EDT_DCS_EXPLICIT_COLUMNS, encoding="utf-8")
+            model, report = import_form(path)
+        self.assertEqual(report.unrecognized, 0)
+        self.assertEqual(check(model, validator), [])
+        cols = nodes(model)["Отбор"][0]["items"]
+        self.assertEqual([col["name"] for col in cols], ["Использование", "Поле"])
+
+    def test_command_source_and_flags(self):
+        validator = SchemaValidator.from_file(SCHEMA_PATH)
+        with tempfile.TemporaryDirectory(prefix="formmockup-dcs-") as folder:
+            path = Path(folder) / "Form.xml"
+            path.write_text(DESIGNER_DCS_COMMAND_SOURCE, encoding="utf-8")
+            model, report = import_form(path)
+        self.assertEqual(report.unrecognized, 0)
+        self.assertEqual(check(model, validator), [])
+        items = {name: node for name, (node, _) in nodes(model).items()}
+
+        # Панель отбора: AddFilterItem не дублируется, SetPresentation исключена, обычных команд таблицы нет
+        bar = items["ПанельОтбора"]["items"]
+        flat_cmds = []
+        panel_cmds = []
+        more_cmds = []
+        for entry in bar:
+            if entry["type"] == "ButtonGroup":
+                for sub in entry["items"]:
+                    flat_cmds.append(sub["commandName"].split(".")[-1])
+                    if sub.get("locationInCommandBar") != "InAdditionalSubmenu":
+                        panel_cmds.append(sub["commandName"].split(".")[-1])
+            else:
+                cmd = entry["commandName"].split(".")[-1]
+                flat_cmds.append(cmd)
+                if entry.get("locationInCommandBar") == "InAdditionalSubmenu":
+                    more_cmds.append(cmd)
+                else:
+                    panel_cmds.append(cmd)
+        self.assertEqual(flat_cmds.count("AddFilterItem"), 1)
+        self.assertNotIn("SetPresentation", flat_cmds)
+        self.assertNotIn("FindByCurrentValue", flat_cmds)
+        self.assertNotIn("SortListAsc", flat_cmds)
+        self.assertEqual(panel_cmds, ["GroupFilterItems", "Delete", "MoveUp", "MoveDown",
+                                      "UserSettingItemProperties", "AddFilterItem"])
+        self.assertIn("AddFilterItemGroup", more_cmds)
+        self.assertIn("CheckAll", more_cmds)
+        self.assertIn("UncheckAll", more_cmds)
+
+        # Панель порядка при changeRowSet=false и changeRowOrder=false
+        order_cmds = [entry["commandName"].split(".")[-1] for entry in items["ПанельОграниченная"]["items"]]
+        self.assertEqual(order_cmds, ["UserSettingItemProperties", "Change", "Expand", "CheckAll", "UncheckAll"])
+
+    def test_table_command_outputs_single_row_for_dcs(self):
+        dictionary = load_dictionary(DICTIONARY_PATH)
+        with tempfile.TemporaryDirectory(prefix="formmockup-dcs-") as folder:
+            path = Path(folder) / "Form.form"
+            path.write_text(EDT_DCS_TABLES, encoding="utf-8")
+            model, _ = import_form(path)
+        # Удалим пустые commandBar, чтобы проверить чистоту строк таблиц
+        for table in model["form"]["items"]:
+            table.pop("commandBar", None)
+        md = elements_table(model, dictionary)
+        lines = [line for line in md.splitlines() if line.startswith("| ")][2:]
+        # Форма + 3 таблицы (без выдуманных строк колонок)
+        self.assertEqual(len(lines), 4)
+        self.assertIn("Отбор | Таблица | `Отбор` | Компоновщик.Settings.Filter", lines[1])
+        self.assertIn("Порядок | Таблица | `Порядок` | Компоновщик.Settings.Order", lines[2])
+        self.assertIn("Выбор | Таблица | `Выбор` | Компоновщик.Settings.Selection", lines[3])
 
 
 if __name__ == "__main__":

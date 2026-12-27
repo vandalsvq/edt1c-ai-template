@@ -64,20 +64,93 @@
     PostAndClose: ["Провести и закрыть"], Post: ["Провести", "Post"], UndoPosting: ["Отмена проведения", "UndoPosting"],
     Reread: ["Перечитать", "Reread"], ShowInList: ["Показать в списке", "ShowInList"],
     ChangeHistory: ["История изменений", "DataHistory"], CustomizeForm: ["Изменить форму...", "CustomizeForm"],
-    Help: ["Справка", "Help"]
+    Help: ["Справка", "Help"],
+    Refresh: ["Обновить", "Refresh"], ListSettings: ["Настроить список...", "ListSettings"],
+    SaveValues: ["Сохранить значения...", "SaveValues"], RestoreValues: ["Восстановить значения...", "RestoreValues"],
+    Expand: ["Развернуть"],
+    CheckAll: ["Установить пометки", "CheckAll"], UncheckAll: ["Снять пометки", "UncheckAll"],
+    AddFilterItem: ["Добавить новый элемент", "CreateListItem"], AddFilterItemGroup: ["Добавить новую группу"],
+    GroupFilterItems: ["Сгруппировать условия"], Ungroup: ["Разгруппировать"],
+    UseFieldAsValue: ["Использовать в качестве значения поле"], Detailed: ["Подробно"],
+    SetPresentation: ["Установить представление..."],
+    UserSettingItemProperties: ["Свойства элемента пользовательских настроек", "icon:dcsProps"],
+    AddOrderItem: ["Добавить новый элемент порядка", "CreateListItem"],
+    AddAutoOrderItem: ["Добавить новый авто элемент порядка"],
+    AddSelectedField: ["Добавить новое поле", "CreateListItem"], AddSelectedFieldGroup: ["Добавить новую группу"],
+    AddAutoSelectedField: ["Добавить новое авто поле"], GroupSelectedFields: ["Сгруппировать поля"],
+    UngroupSelectedFields: ["Разгруппировать"], SetTitle: ["Установить заголовок..."]
   };
   // У команд формы объекта свои картинка и заголовок
   var MORE_FORM_COMMANDS = { Copy: ["Скопировать", "CloneObject"], SetDeletionMark: ["Пометить на удаление / Снять пометку", "MarkToDelete"] };
   var TABLE_KEYS = { Add: "Ins", Copy: "F9", Change: "F2", Delete: "Del", EndEdit: "Shift+F2", FindByCurrentValue: "Ctrl+Alt+F",
-    Find: "Alt+F", CancelSearch: "Ctrl+Q", MoveUp: "Ctrl+Shift+Up", MoveDown: "Ctrl+Shift+Down", Create: "Ins" };
+    Find: "Alt+F", CancelSearch: "Ctrl+Q", MoveUp: "Ctrl+Shift+Up", MoveDown: "Ctrl+Shift+Down", Create: "Ins",
+    AddFilterItem: "Ins", AddFilterItemGroup: "Ctrl+F9", AddOrderItem: "Ins",
+    AddSelectedField: "Ins", AddSelectedFieldGroup: "Ctrl+F9" };
   var FORM_KEYS = { Write: "Ctrl+S", Help: "F1" };
   // Стандартный набор «Еще» таблицы по секциям между чертами (снимки «Объекты метаданных», «Поля набора»,
   // «Поля запроса», «Соединения»): без «Изменять состав строк» нет добавления, копирования и удаления, без
   // «Изменять порядок строк» - перемещения и сортировки; снятые в «Составе команд» - `excludedCommands`
   var MORE_TABLE = [["Add", "Copy", "Change", "Delete", "EndEdit", "FindByCurrentValue", "Find", "CancelSearch"],
     ["MoveUp", "MoveDown"], ["SortListAsc", "SortListDesc", "OutputList"]];
+  var MORE_DYNAMIC_LIST = [["FindByCurrentValue", "Find", "CancelSearch"], ["Refresh", "ListSettings", "OutputList"]];
   var ROW_SET = ["Add", "Copy", "Delete"];
   var ROW_ORDER = ["MoveUp", "MoveDown", "SortListAsc", "SortListDesc"];
+  var DCS_TITLES = { Filter: "Отбор", Order: "Порядок", Selection: "Выбор" };
+  var DCS_RU_TO_KIND = { "Отбор": "Filter", "Порядок": "Order", "Выбор": "Selection" };
+  var DCS_ROW_SET = ["AddFilterItem", "AddFilterItemGroup", "GroupFilterItems", "Ungroup",
+    "AddOrderItem", "AddAutoOrderItem",
+    "AddSelectedField", "AddSelectedFieldGroup", "AddAutoSelectedField", "GroupSelectedFields", "UngroupSelectedFields",
+    "Copy", "Delete"];
+  var DCS_ROW_ORDER = ["MoveUp", "MoveDown"];
+  var DCS_SPEC = {
+    Filter: {
+      columns: [
+        { type: "CheckBoxField", name: "__use", title: "", showInHeader: false, virtual: true },
+        { type: "InputField", name: "__field", title: "Поле", width: 20, virtual: true },
+        { type: "InputField", name: "__cmp", title: "Вид сравнения", width: 16, horizontalStretch: false, virtual: true },
+        { type: "InputField", name: "__val", title: "Значение", width: 22, virtual: true }
+      ],
+      panel: ["AddFilterItem", "GroupFilterItems", "Delete", "MoveUp", "MoveDown", "UserSettingItemProperties"],
+      more: [
+        ["AddFilterItem", "AddFilterItemGroup"],
+        ["GroupFilterItems", "Ungroup"],
+        ["Copy", "Change", "Delete"],
+        ["MoveUp", "MoveDown"],
+        ["UseFieldAsValue", "Detailed", "SetPresentation", "UserSettingItemProperties"],
+        ["CheckAll", "UncheckAll"]
+      ]
+    },
+    Order: {
+      columns: [
+        { type: "CheckBoxField", name: "__use", title: "", showInHeader: false, virtual: true },
+        { type: "InputField", name: "__field", title: "Поле", width: 36, virtual: true },
+        { type: "InputField", name: "__dir", title: "Направление сортировки", width: 18, virtual: true }
+      ],
+      panel: ["AddOrderItem", "AddAutoOrderItem", "Delete", "MoveUp", "MoveDown", "UserSettingItemProperties"],
+      more: [
+        ["AddOrderItem", "AddAutoOrderItem"],
+        ["Copy", "Change", "Delete"],
+        ["MoveUp", "MoveDown"],
+        ["Expand", "UserSettingItemProperties"],
+        ["CheckAll", "UncheckAll"]
+      ]
+    },
+    Selection: {
+      columns: [
+        { type: "CheckBoxField", name: "__use", title: "", showInHeader: false, virtual: true },
+        { type: "InputField", name: "__field", title: "Поле", width: 40, virtual: true }
+      ],
+      panel: ["AddSelectedField", "GroupSelectedFields", "Delete", "MoveUp", "MoveDown", "UserSettingItemProperties"],
+      more: [
+        ["AddSelectedField", "AddSelectedFieldGroup", "AddAutoSelectedField"],
+        ["GroupSelectedFields", "UngroupSelectedFields"],
+        ["Copy", "Change", "Delete"],
+        ["MoveUp", "MoveDown"],
+        ["Expand", "SetTitle", "UserSettingItemProperties"],
+        ["CheckAll", "UncheckAll"]
+      ]
+    }
+  };
   // У динамического списка - пока только команды панели (снимка меню списка нет)
   var MORE_LIST = ["Create", "Copy", "Change", "SetDeletionMark"];
   // Форма объекта: команды панели и «только в Еще» (снимок формы элемента справочника); «Изменить форму...»
@@ -130,6 +203,7 @@
     close: '<svg viewBox="0 0 18 18"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" stroke-width="1.4"/></svg>',
     post: '<svg viewBox="0 0 16 16"><path d="M2.5 1.5h7l3 3v10h-10z" fill="#fff8d6" stroke="#8a7a3a"/><path d="M4.5 5.5h5M4.5 7.5h5" stroke="#8a7a3a"/><path d="M6 11l2.5 2.5L15 7" fill="none" stroke="#2e9b3a" stroke-width="2"/></svg>',
     history: '<svg viewBox="0 0 16 16"><path d="M2 12.5l.8-3L9.5 2.8l2.2 2.2L5 11.7z" fill="#8bc34a" stroke="#4a7a1c" stroke-width=".8"/><circle cx="11" cy="11" r="4" fill="#fff" stroke="#555"/><path d="M11 8.8V11h1.8" fill="none" stroke="#555"/></svg>',
+    dcsProps: '<svg viewBox="0 0 16 16"><path d="M6.2 1.8h1.6l.3 1.4.9.4 1.2-.8 1.1 1.1-.8 1.2.4.9 1.4.3v1.6l-1.4.3-.4.9.8 1.2-1.1 1.1-1.2-.8-.9.4-.3 1.4H6.2l-.3-1.4-.9-.4-1.2.8-1.1-1.1.8-1.2-.4-.9-1.4-.3V6.3l1.4-.3.4-.9-.8-1.2 1.1-1.1 1.2.8.9-.4z" fill="#dfe6ee" stroke="#4f6b8a" stroke-width=".9"/><circle cx="7" cy="7.1" r="1.9" fill="#fff" stroke="#4f6b8a" stroke-width=".9"/><rect x="9.5" y="9.5" width="6" height="6" rx="1" fill="#fff"/><path d="M12.5 10v5M10 12.5h5" stroke="#009646" stroke-width="1.8"/></svg>',
     stub: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="1" fill="none" stroke="currentColor"/><path d="M3.5 9h17M3.5 14.5h17M9 3.5v17M14.5 3.5v17" stroke="currentColor"/></svg>'
   };
   var STD_PICTURES = { "StdPicture.Print": "print", "StdPicture.Write": "save", "StdPicture.Copy": "copy", "StdPicture.Change": "edit",
@@ -358,6 +432,42 @@
     });
   }
 
+  // Вид СКД-таблицы ("Filter" | "Order" | "Selection" | null) по пути данных и реквизитам модели
+  function dcsKind(table, model) {
+    model = model || MODEL;
+    if (!table || (table.type && table.type !== "Table")) return null;
+    var path = table.dataPath;
+    if (typeof path !== "string" || !path) return null;
+    var parts = path.split(".");
+    if (parts.length !== 3 || !parts[0]) return null;
+    var kind = parts[1] === "Settings" && DCS_SPEC[parts[2]] ? parts[2]
+      : parts[1] === "Настройки" && DCS_RU_TO_KIND[parts[2]] ? DCS_RU_TO_KIND[parts[2]] : null;
+    if (!kind) return null;
+    if (model && Object.prototype.hasOwnProperty.call(model, "attributes") && model.attributes !== undefined) {
+      if (!Array.isArray(model.attributes)) return null;
+      var attr = model.attributes.filter(function (item) {
+        return item && typeof item === "object" && item.name === parts[0];
+      })[0];
+      if (!attr || typeNames(attr).indexOf("DataCompositionSettingsComposer") < 0) return null;
+    }
+    return kind;
+  }
+
+  // Динамический список по реквизитам модели: "main" (с основной таблицей), "custom" (без нее) или null
+  function dynamicListKind(table, model) {
+    model = model || MODEL;
+    if (!table || (table.type && table.type !== "Table")) return null;
+    var path = table.dataPath;
+    if (typeof path !== "string" || !path || path.indexOf(".") >= 0) return null;
+    var attrs = model && Array.isArray(model.attributes) ? model.attributes : null;
+    if (!attrs) return null;
+    var attr = attrs.filter(function (item) {
+      return item && typeof item === "object" && item.name === path;
+    })[0];
+    if (!attr || typeNames(attr).indexOf("DynamicList") < 0) return null;
+    return attr.mainTable ? "main" : "custom";
+  }
+
   // Проход пути по модели `model`: узел пути - { name, node, root, rel, path }
   function pathTools(model) {
     function described(key) {
@@ -366,9 +476,10 @@
     }
 
     // Подчиненные узла пути: колонки, дополнительные колонки формы у табличной части, реквизиты и табличные части
-    // описанного типа, у динамического списка - реквизиты основной таблицы
+    // описанного типа, у динамического списка - реквизиты основной таблицы, у компоновщика - Settings -> Filter/Order/Selection
     function members(entry) {
       var node = entry.node;
+      if (node.virtualDcs && node.dcsKind) return [];
       var list = [];
       var seen = {};
       function add(child, collection) {
@@ -377,6 +488,12 @@
         list.push({ name: child.name, node: collection ? Object.assign({}, child, { collection: true }) : child,
           root: entry.root || child, rel: entry.root ? (entry.rel ? entry.rel + "." : "") + child.name : "",
           path: entry.path ? entry.path + "." + child.name : child.name });
+      }
+      if (node.virtualDcs && node.dcsNode === "Settings") {
+        ["Filter", "Order", "Selection"].forEach(function (kind) {
+          add({ name: kind, title: DCS_TITLES[kind], dcsKind: kind, virtualDcs: true }, true);
+        });
+        return list;
       }
       // У табличной части первой - НомерСтроки, как в конфигураторе
       if (node.collection && entry.rel) add({ name: "LineNumber", valueType: "Number" });
@@ -390,6 +507,10 @@
         ((described(node.mainTable) || {}).attributes || []).forEach(function (child) { add(child); });
       }
       names.forEach(function (name) {
+        if (name === "DataCompositionSettingsComposer") {
+          add({ name: "Settings", title: "Настройки", dcsNode: "Settings", virtualDcs: true });
+          return;
+        }
         var type = typeOf(name);
         var found = type && described(type.key);
         if (!found) return;
@@ -411,7 +532,15 @@
       var current = null;
       var list = entries;
       for (var i = 0; i < parts.length; i++) {
-        current = list.filter(function (entry) { return entry.name === parts[i]; })[0];
+        var segment = parts[i];
+        var next = list.filter(function (entry) { return entry.name === segment; })[0];
+        if (!next && current && current.node) {
+          var alias = typeNames(current.node).indexOf("DataCompositionSettingsComposer") >= 0 && segment === "Настройки"
+            ? "Settings"
+            : current.node.virtualDcs && current.node.dcsNode === "Settings" ? DCS_RU_TO_KIND[segment] : "";
+          if (alias) next = list.filter(function (entry) { return entry.name === alias; })[0];
+        }
+        current = next || null;
         if (!current) return null;
         list = members(current);
       }
@@ -425,6 +554,8 @@
   // по словам (стандартный реквизит - русским именем); без пути - undefined
   function pathTitle(model, path) {
     if (typeof path !== "string" || !path) return undefined;
+    var dcs = dcsKind({ type: "Table", dataPath: path }, model);
+    if (dcs) return DCS_TITLES[dcs];
     var tools = pathTools(model);
     var entry = tools.find(tools.roots(), path);
     if (entry && typeof entry.node.title === "string" && entry.node.title) return entry.node.title;
@@ -1536,8 +1667,24 @@
       });
     }
     var excluded = table.excludedCommands || [];
-    var isList = (FORM.formKind === "ListForm" || FORM.formKind === "ChoiceForm") &&
-      String(table.dataPath || table.name).indexOf("Объект.") !== 0;
+    var dcs = dcsKind(table);
+    if (dcs) {
+      var spec = DCS_SPEC[dcs];
+      return spec.panel.filter(function (name) {
+        if (excluded.indexOf(name) >= 0) return false;
+        if (table.changeRowSet === false && DCS_ROW_SET.indexOf(name) >= 0) return false;
+        if (table.changeRowOrder === false && DCS_ROW_ORDER.indexOf(name) >= 0) return false;
+        if ((name === "MoveUp" || name === "MoveDown") && excluded.indexOf("ShowRowRearrangement") >= 0) return false;
+        return true;
+      }).map(function (name) {
+        return { name: name, title: MORE_COMMANDS[name][0], icon: STD_TABLE_ICONS[name] || "",
+          "default": false, joined: name === "MoveUp" || name === "MoveDown" };
+      });
+    }
+    var dl = dynamicListKind(table);
+    var isList = ((FORM.formKind === "ListForm" || FORM.formKind === "ChoiceForm") &&
+      String(table.dataPath || table.name).indexOf("Объект.") !== 0) || dl === "main";
+    if (!isList && dl === "custom") return [];
     var names = isList ? (FORM.formKind === "ChoiceForm" ? ["Choose", "Create"] : ["Create"])
       .concat(["Copy", "Change", "SetDeletionMark"]) : (table.changeRowSet === false ? [] : ["Add"]);
     // Снятая `ShowRowRearrangement` убирает стрелки с панели (договор БП, «Дополнительные соглашения»)
@@ -1739,7 +1886,8 @@
     var found = /^Form\.(Item\.[^.]+\.)?StandardCommand\.(\w+)$/.exec(node.commandName || "");
     if (!found) return sheetIcon(node.commandName);
     var own = !found[1] && MORE_FORM_COMMANDS[found[2]] || MORE_COMMANDS[found[2]];
-    return own && own[1] ? pictureNode("StdPicture." + own[1]) : sheetIcon(node.commandName);
+    if (!own || !own[1]) return sheetIcon(node.commandName);
+    return own[1].indexOf("icon:") === 0 ? icon(own[1].slice(5)) : pictureNode("StdPicture." + own[1]);
   }
 
   function menuKey(node) {
@@ -1871,13 +2019,26 @@
     }
     var excluded = table.excludedCommands || [];
     var prefix = "Form.Item." + table.name + ".StandardCommand.";
-    var isList = (FORM.formKind === "ListForm" || FORM.formKind === "ChoiceForm") &&
-      String(table.dataPath || table.name).indexOf("Объект.") !== 0;
-    var sections = isList ? [(FORM.formKind === "ChoiceForm" ? ["Choose"] : []).concat(MORE_LIST)] : MORE_TABLE;
+    var dcs = dcsKind(table);
+    if (dcs) {
+      return DCS_SPEC[dcs].more.map(function (section) {
+        var commands = section.filter(function (command) {
+          return !placed[command] && excluded.indexOf(command) < 0 &&
+            (table.changeRowSet !== false || DCS_ROW_SET.indexOf(command) < 0) &&
+            (table.changeRowOrder !== false || DCS_ROW_ORDER.indexOf(command) < 0);
+        });
+        return { type: "ButtonGroup", items: commands.map(function (command) { return stdCommand(command, prefix); }) };
+      });
+    }
+    var dl = dynamicListKind(table);
+    var isList = ((FORM.formKind === "ListForm" || FORM.formKind === "ChoiceForm") &&
+      String(table.dataPath || table.name).indexOf("Объект.") !== 0) || dl === "main";
+    var sections = isList ? [(FORM.formKind === "ChoiceForm" ? ["Choose"] : []).concat(MORE_LIST)]
+      : dl === "custom" ? MORE_DYNAMIC_LIST : MORE_TABLE;
     return sections.map(function (section) {
       var commands = section.filter(function (command) {
         return !placed[command] && excluded.indexOf(command) < 0 &&
-          (isList || ((table.changeRowSet !== false || ROW_SET.indexOf(command) < 0) &&
+          (isList || dl === "custom" || ((table.changeRowSet !== false || ROW_SET.indexOf(command) < 0) &&
             (table.changeRowOrder !== false || ROW_ORDER.indexOf(command) < 0)));
       });
       return { type: "ButtonGroup", items: commands.map(function (command) { return stdCommand(command, prefix); }) };
@@ -2024,6 +2185,14 @@
     var columns = [];
     var bands = [];
     var prefix = table.name;
+    var dcs = dcsKind(table, MODEL);
+    if (dcs && (!Array.isArray(table.items) || !table.items.length)) {
+      var autoCols = DCS_SPEC[dcs].columns.map(function (col) {
+        return { leaves: [col], mode: "single", depth: 0, node: col, fix: null,
+          hide: { user: false, hidden: false }, width: leafWidth(col) };
+      });
+      return { columns: autoCols, bands: [], prefix: prefix, autoDcs: true };
+    }
 
     function leavesOf(items) {
       var result = [];
@@ -2130,6 +2299,7 @@
 
     var isList = (FORM.formKind === "ListForm" || FORM.formKind === "ChoiceForm") &&
       String(node.dataPath || node.name).indexOf("Объект.") !== 0;
+    var dcs = dcsKind(node);
     var barLocation = node.commandBarLocation || "Auto";
     var barNode = node.commandBar || { type: "AutoCommandBar", name: node.name + "КоманднаяПанель" };
     // Как у формы: без автозаполнения и без кнопок панели нет
@@ -2141,7 +2311,7 @@
       // Поле поиска справа - только при автозаполнении панели; без него - только явное дополнение
       // «Строка поиска» на своем месте (владелец: «Области макета» без поиска, «Поля набора» - с ним)
       // У дерева значений поля поиска нет (Ф-2: дерево формы-консоли; на снимках поиск - только у списков)
-      var autoSearch = barNode.autoFill !== false && !hasSearchAddition(barNode) &&
+      var autoSearch = !dcs && barNode.autoFill !== false && !hasSearchAddition(barNode) &&
         ["None", "PullFromTop"].indexOf(node.searchStringLocation) < 0 && (isList || node.representation !== "Tree");
       bar = renderCommandBar(barNode, ctx, { standard: standard, tail: true, search: autoSearch, place: "table" });
     }
@@ -2150,14 +2320,14 @@
     var layout = columnsOf(node);
     var grid = h("div", "fm-table-grid");
     var columns = layout.columns;
+    var treeCol = layout.autoDcs ? 1 : 0;
     if (!columns.length) columns = [{ leaves: [], mode: "single", depth: 0, width: 20 }];
     // Ширина колонки в 1С - нижняя граница, и колонка не уже своего заголовка; не поместились -
     // горизонтальная прокрутка (замечание раскладки)
-    // Дерево: отступ уровня и значок раскрытия - в первой колонке, и она не уже своего содержимого вместе с ними
-    // (узкая колонка-флажок отдавала отступ соседней колонке - флажок наезжал на имя)
+    // Дерево: отступ уровня и значок раскрытия - в первой колонке (для авто-колонок СКД - во второй, после флажка)
     grid.style.gridTemplateColumns = columns.map(function (column, index) {
       var track = columnTrack(column);
-      return index === 0 && node.representation === "Tree" ? track.replace(/^minmax\([^,]+,/, "minmax(max-content,") : track;
+      return index === treeCol && node.representation === "Tree" ? track.replace(/^minmax\([^,]+,/, "minmax(max-content,") : track;
     }).join(" ");
 
     function columnTrack(column) {
@@ -2277,13 +2447,32 @@
 
     var sample = Array.isArray(node.sample) ? node.sample : [];
     var tree = node.representation === "Tree";
+    var dcsTreeRows = layout.autoDcs && tree ? sample.map(function (values) {
+      var raw = Array.isArray(values) && values[treeCol] != null ? String(values[treeCol]) : "";
+      var lead = (/^\s*/.exec(raw) || [""])[0].length;
+      var level = lead ? Math.max(1, Math.floor(lead / 2)) : 0;
+      var emptyTail = columns.length > treeCol + 1 &&
+        columns.slice(treeCol + 1).every(function (_, offset) {
+          var v = Array.isArray(values) ? values[treeCol + 1 + offset] : "";
+          return v === undefined || v === null || String(v).trim() === "";
+        });
+      return { level: level, group: emptyTail };
+    }) : null;
+    if (dcsTreeRows) {
+      for (var m = 0; m < dcsTreeRows.length - 1; m++) {
+        if (dcsTreeRows[m + 1].level > dcsTreeRows[m].level) dcsTreeRows[m].group = true;
+      }
+    }
     // Режим «Правки»: пример строк - из «стало», тень перенесенной и удаленная колонка в нем места не занимают -
     // иначе значения правее съезжают на колонку (обкатка 06.11.2026)
     var marks = mode === "diff" ? diffMarks() : {};
     sample.forEach(function (values, r) {
       values = Array.isArray(values) ? values : [];
+      var dcsRow = dcsTreeRows ? dcsTreeRows[r] : null;
+      var spanGroup = !!(dcsRow && dcsRow.group && columns.length > treeCol + 1);
       var leafIndex = 0;
       columns.forEach(function (column, index) {
+        if (spanGroup && index > treeCol) return;
         var cell = h("div", "fm-td");
         if (r === 0) cell.classList.add("fm-current-row");
         if (r % 2 === 1) cell.classList.add("fm-even-row");
@@ -2291,6 +2480,7 @@
           var found = marks[leaf.name];
           if (found && (found.op === "ghost" || found.op === "removed")) return { leaf: leaf, value: "" };
           var value = values[leafIndex++];
+          if (dcsRow && index === treeCol && typeof value === "string") value = value.replace(/^\s+/, "");
           return { leaf: leaf, value: value === undefined || value === null ? "" : value };
         });
         if (column.mode === "incell") {
@@ -2326,15 +2516,29 @@
         } else {
           parts.forEach(function (part) { cell.appendChild(cellValue(part.leaf, part.value)); });
         }
-        // Дерево: пример без уровней - первая строка раскрытый родитель, остальные - его подчиненные
-        if (index === 0 && tree && cell.firstChild) {
-          if (r === 0) cell.firstChild.insertBefore(icon("expanded"), cell.firstChild.firstChild);
-          else cell.classList.add("fm-tree-child");
+        // Дерево: в авто-СКД уровни и группы по sample (группа в Filter - одной цельной строкой без колонок справа),
+        // в обычном дереве - первая строка раскрытый родитель, остальные - его подчиненные
+        if (index === treeCol && tree && cell.firstChild) {
+          if (dcsRow) {
+            if (dcsRow.group) cell.firstChild.insertBefore(icon("expanded"), cell.firstChild.firstChild);
+            if (dcsRow.level > 0) {
+              cell.classList.add("fm-tree-child");
+              if (dcsRow.level > 1) cell.firstChild.style.paddingLeft = px(28 + dcsRow.level * 18);
+            }
+          } else {
+            if (r === 0) cell.firstChild.insertBefore(icon("expanded"), cell.firstChild.firstChild);
+            else cell.classList.add("fm-tree-child");
+          }
         }
         // У группы «в ячейке» выравнивание - по первой текстовой колонке: число в картинке значений - не число ячейки
         var lead = column.mode === "incell" ? parts.filter(function (part) { return !pictureLeaf(part.leaf); })[0] : parts[0];
         if (lead && numericPart(lead)) cell.classList.add("fm-number");
-        cell.style.gridColumn = String(index + 1);
+        if (spanGroup && index === treeCol) {
+          cell.classList.add("fm-dcs-group");
+          cell.style.gridColumn = String(index + 1) + " / " + String(columns.length + 1);
+        } else {
+          cell.style.gridColumn = String(index + 1);
+        }
         cell.style.gridRow = String(row);
         if (column.fix) cell.dataset.fix = column.fix;
         grid.appendChild(cell);
@@ -2464,7 +2668,7 @@
   // Колонка, скрытая сама или группой над ней, помечена в шапке, как скрытые элементы формы
   function markColumn(column, cell) {
     var node = column.mode === "single" ? column.leaves[0] : column.node;
-    if (!node) return cell;
+    if (!node || node.virtual) return cell;
     mark(node, cell);
     if (column.hide && column.hide.user) cell.classList.add("fm-user-hidden");
     if (column.hide && column.hide.hidden) cell.classList.add("fm-hidden");
@@ -3707,7 +3911,7 @@
       if (bar.closest(".fm-table")) {
         var step = function (element) {
           var command = element.dataset.command || (element.querySelector("[data-command]") || element).dataset.command || "";
-          if (/StandardCommand\.Add$/.test(command)) return 3;
+          if (/StandardCommand\.(Add|AddFilterItem|AddOrderItem|AddSelectedField)$/.test(command)) return 3;
           if (/StandardCommand\./.test(command) || element.classList.contains("fm-std") || element.querySelector(".fm-std")) return 2;
           if (/^CommonCommand\./.test(command)) return 1;
           return 0;
@@ -3984,6 +4188,7 @@
       typeNames: typeNames,
       typeOf: typeOf,
       isCollection: isCollection,
+      dcsKind: function (table, model) { return dcsKind(table, model || MODEL); },
       pathTools: pathTools,
       pathTitle: pathTitle,
       // Стандартные команды таблицы, как их знает рендерер (меню «Еще» таблицы или списка): окно исключенных
@@ -4004,10 +4209,25 @@
         }
       },
       inheritedPicture: inheritedPicture,
-      tableCommands: function (table) {
-        var isList = (FORM.formKind === "ListForm" || FORM.formKind === "ChoiceForm") &&
-          String(table.dataPath || table.name).indexOf("Объект.") !== 0;
+      tableCommands: function (table, model) {
+        var dcs = dcsKind(table, model || MODEL);
+        if (dcs) {
+          var seen = {};
+          var result = [];
+          DCS_SPEC[dcs].more.forEach(function (section) {
+            section.forEach(function (name) {
+              if (seen[name]) return;
+              seen[name] = true;
+              result.push({ name: name, title: MORE_COMMANDS[name][0] });
+            });
+          });
+          return result;
+        }
+        var dl = dynamicListKind(table, model || MODEL);
+        var isList = ((FORM.formKind === "ListForm" || FORM.formKind === "ChoiceForm") &&
+          String(table.dataPath || table.name).indexOf("Объект.") !== 0) || dl === "main";
         var names = isList ? (FORM.formKind === "ChoiceForm" ? ["Choose"] : []).concat(MORE_LIST)
+          : dl === "custom" ? [].concat.apply([], MORE_DYNAMIC_LIST)
           : [].concat.apply([], MORE_TABLE);
         return names.map(function (name) { return { name: name, title: MORE_COMMANDS[name][0] }; });
       },
