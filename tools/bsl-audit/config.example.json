@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "sources": [
+    {"id": "project", "role": "product", "root": "Example/src"},
+    {"id": "host", "role": "reference", "root": "Base/src"}
+  ],
+  "min_lines": 8,
+  "fragment_size": 4,
+  "references": [
+    {"source": "project", "coverage": "full", "index": "docs/api/README.md", "files": ["docs/api/strings.md"]},
+    {"source": "host", "coverage": "listed", "files": ["docs/bsp-common-modules.md"]}
+  ]
+}

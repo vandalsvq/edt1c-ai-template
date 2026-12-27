@@ -31,6 +31,7 @@ description: Отправить правки переносимых файлов
      (сравнение собранных epf/erf/cfe по содержимому), `form-mockup/` (макеты форм 1С для ТЗ, вместе
      со скиллом `form-mockup`); каталог `tools/form-mockup/calibration/` в проекте - проектный: не
      поднимать
+   - `tools/bsl-audit/` вместе с `docs/bsl-audit.md`, `.claude/skills/bsl-audit/` и `.agents/skills/bsl-audit/` - единый комплект. Переносятся скрипты, `requirements.txt`, руководства, нейтральные `*.example.json` и синтетические тесты. Весь `planning/bsl-audit/` (включая настройки, реестр, историю и отчёты), локальные индексы, окружения и бинарные библиотеки исключены из переноса в обе стороны. При смене версии отпечатков согласовать миграцию решений, не затирать реестр.
    - `licenses/cc-1c-skills-LICENSE`
    - `specs/_template/`, `specs/README.md`, `planning/README.md`
    - `.gitattributes`, `.mcp.json.example`
