@@ -31,6 +31,7 @@
     ИЗМЕНЯЕТ      команда формы объекта без признака «Изменяет данные»
     ЭКСПОРТ       экспортный метод модуля формы, не обработчик оповещения и не Подключаемый_
     АКТИВИЗАЦИЯ   серверный вызов прямо в обработчике ПриАктивизацииСтроки
+    ВЫЗОВ-СЕРВЕРА клиентский посредник или обработчик открытия, сводящийся к вызову серверного метода формы
     МОДУЛЬ        Сообщить(, ПолучитьФорму(, ЭтаФорма, синхронные Предупреждение(/Вопрос(
     МОДИФИЦИРОВАННОСТЬ  `Модифицированность = Ложь` в форме объекта
     КЛАВИШИ       зарезервированное сочетание клавиш (std430)
@@ -228,6 +229,61 @@ def check_row_activation(f):
     return out
 
 
+def check_server_forwarding(f):
+    # Строки и комментарии BSL могут содержать скобки, точки с запятой и даже заголовки методов.
+    code = re.sub(r'"(?:[^"]|"")*"|//[^\n]*', lambda m: '""' if m[0][0] == '"' else '', f.module)
+    methods = {}
+    calls = {}
+    for m in re.finditer(
+        r'^[ \t]*&(НаКлиенте|НаСервере(?:БезКонтекста)?)\s+'
+        r'(?:Асинх\s+)?(?:Процедура|Функция)\s+(\w+)\s*\([^)]*\)[ \t]*(Экспорт)?[ \t]*\n'
+        r'(.*?)^[ \t]*Конец(?:Процедуры|Функции)\b', code, re.I | re.M | re.S
+    ):
+        context, name, exported, body = m.groups()
+        key = name.casefold()
+        methods[key] = (name, context.casefold(), exported)
+        # Вложенные вызовы в аргументах разрешены. После закрывающей скобки
+        # внешнего вызова не должно быть ни второго оператора, ни части выражения.
+        call = re.fullmatch(r'\s*(?:Возврат\s+)?(?:ЭтотОбъект\.)?(\w+)\s*(\([^;]*\))\s*;?\s*', body, re.I)
+        if call:
+            depth = 0
+            for char in call[2][1:-1]:
+                if char == '(':
+                    depth += 1
+                elif char == ')':
+                    depth -= 1
+                if depth < 0:
+                    break
+            if depth == 0:
+                calls[key] = call[1].casefold()
+
+    handlers = {el.text.casefold() for el in f.root.findall('.//handlers/name') + f.root.findall('.//handler/name') if el.text}
+    # Обработчик ожидания вызывается платформой на клиенте по имени из строки.
+    for binding in re.finditer(
+        r'//[^\n]*|"(?:[^"]|"")*"|'
+        r'(?<![\w.])ПодключитьОбработчикОжидания\s*\(\s*"(\w+)"', f.module, re.I
+    ):
+        if binding[1]:
+            handlers.add(binding[1].casefold())
+    on_open = {text(el, 'name').casefold() for el in f.root.findall('handlers')
+               if text(el, 'event') == 'OnOpen' and text(el, 'name')}
+    out = []
+    for caller, target in calls.items():
+        name, context, exported = methods[caller]
+        if context != 'наклиенте':
+            continue
+        chain = [caller]
+        if caller in on_open:
+            while target in calls and methods[target][1] == 'наклиенте' and target not in chain:
+                chain.append(target)
+                target = calls[target]
+        elif exported or caller in handlers:
+            continue
+        if target in methods and methods[target][1].startswith('насервере'):
+            out.append(' → '.join(methods[k][0] for k in chain + [target]))
+    return out
+
+
 def check_module(f):
     out = []
     code = '\n'.join(l for l in f.module.splitlines() if not l.strip().startswith('//'))
@@ -265,7 +321,8 @@ CHECKS = [
     ('ПОДСКАЗКА', check_tooltip_len), ('ПОДСКАЗКА-ПОЛЕ', check_tooltip_field), ('ЗАГОЛОВКИ', check_title_location),
     ('ВЫДЕЛЕНИЕ', check_separation), ('ЦВЕТ', check_colors), ('КНОПКА', check_default_button),
     ('ПАРАМЕТРЫ', check_parameters), ('ИЗМЕНЯЕТ', check_modifies), ('ЭКСПОРТ', check_exports),
-    ('АКТИВИЗАЦИЯ', check_row_activation), ('МОДУЛЬ', check_module), ('МОДИФИЦИРОВАННОСТЬ', check_modified),
+    ('АКТИВИЗАЦИЯ', check_row_activation), ('ВЫЗОВ-СЕРВЕРА', check_server_forwarding),
+    ('МОДУЛЬ', check_module), ('МОДИФИЦИРОВАННОСТЬ', check_modified),
     ('КЛАВИШИ', check_shortcuts), ('HTML', check_html),
 ]
 LIST_LIMIT = 8
