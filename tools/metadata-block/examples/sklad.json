@@ -1,0 +1,455 @@
+{
+  "$schema": "../schema/metadata-block.schema.json",
+  "version": 1,
+  "block": "Учёт товаров на складах",
+  "task": "prj-101",
+  "purpose": "Оперативный количественный учёт поступлений, списаний и остатков товаров в разрезе складов",
+  "subsystems": ["Subsystem.Склад"],
+  "objects": {
+    "DefinedType.КоличествоТовара": {
+      "status": "new",
+      "synonym": "Количество товара",
+      "purpose": "Единый тип количества для табличных частей документов и ресурсов складских регистров",
+      "type": "Number",
+      "digits": 15,
+      "fractionDigits": 3,
+      "nonNegative": false
+    },
+    "Enum.ВидыСкладов": {
+      "status": "new",
+      "synonym": "Виды складов",
+      "purpose": "Разделение оптовых и розничных складов",
+      "quickChoice": true,
+      "choiceMode": "QuickChoice",
+      "enumValues": [
+        { "name": "Оптовый", "synonym": "Оптовый", "purpose": "Основной склад хранения" },
+        { "name": "Розничный", "synonym": "Розничный", "purpose": "Торговый зал или точка выдачи" }
+      ]
+    },
+    "Catalog.Пользователи": {
+      "status": "existing",
+      "purpose": "Ответственные за складские операции (БСП)"
+    },
+    "Catalog.Номенклатура": {
+      "status": "changed",
+      "purpose": "Учитываемые товары; добавляем признак контроля остатков по товару",
+      "attributes": [
+        {
+          "name": "КонтролироватьОстатки",
+          "synonym": "Контролировать остатки",
+          "status": "added",
+          "type": "Boolean",
+          "fillChecking": "DontCheck",
+          "purpose": "Исключить услуги и расходники из жёсткого контроля остатков"
+        }
+      ]
+    },
+    "Catalog.Склады": {
+      "status": "new",
+      "synonym": "Склады",
+      "purpose": "Места хранения товаров",
+      "hierarchical": false,
+      "codeLength": 0,
+      "descriptionLength": 100,
+      "defaultPresentation": "AsDescription",
+      "quickChoice": true,
+      "createOnInput": "DontUse",
+      "choiceMode": "BothWays",
+      "predefinedDataUpdate": "Auto",
+      "useStandardCommands": true,
+      "attributes": [
+        {
+          "name": "ВидСклада",
+          "synonym": "Вид склада",
+          "type": "EnumRef.ВидыСкладов",
+          "fillChecking": "ShowError",
+          "indexing": "DontIndex",
+          "purpose": "Определяет правила отгрузки и отбора в отчётах"
+        },
+        {
+          "name": "Ответственный",
+          "synonym": "Ответственный",
+          "type": "CatalogRef.Пользователи",
+          "fillChecking": "DontCheck",
+          "indexing": "DontIndex",
+          "purpose": "Кладовщик или руководитель склада"
+        }
+      ],
+      "predefined": [
+        {
+          "name": "ОсновнойСклад",
+          "description": "Основной склад",
+          "purpose": "Склад по умолчанию для подстановки в новые документы"
+        }
+      ],
+      "forms": [
+        { "name": "ФормаЭлемента", "formKind": "ItemForm", "default": true }
+      ]
+    },
+    "Document.ПоступлениеТоваров": {
+      "status": "new",
+      "synonym": "Поступление товаров",
+      "purpose": "Оприходование товаров на склад",
+      "numberType": "String",
+      "numberLength": 11,
+      "numberAllowedLength": "Variable",
+      "numberPeriodicity": "Year",
+      "checkUnique": true,
+      "autonumbering": true,
+      "posting": "Allow",
+      "realTimePosting": "Deny",
+      "registerRecordsDeletion": "AutoDeleteOnUnpost",
+      "postInPrivilegedMode": true,
+      "unpostInPrivilegedMode": true,
+      "attributes": [
+        {
+          "name": "Склад",
+          "synonym": "Склад",
+          "type": "CatalogRef.Склады",
+          "fillChecking": "ShowError",
+          "indexing": "IndexWithAdditionalOrder",
+          "purpose": "Склад приёмки"
+        },
+        {
+          "name": "Ответственный",
+          "synonym": "Ответственный",
+          "type": "CatalogRef.Пользователи",
+          "fillChecking": "ShowError",
+          "indexing": "DontIndex",
+          "purpose": "Кто оформил поступление"
+        },
+        {
+          "name": "Комментарий",
+          "synonym": "Комментарий",
+          "type": "String",
+          "length": 0,
+          "fillChecking": "DontCheck",
+          "purpose": "Произвольное пояснение (std 531)"
+        }
+      ],
+      "tabularSections": [
+        {
+          "name": "Товары",
+          "synonym": "Товары",
+          "fillChecking": "ShowError",
+          "purpose": "Список поступающих позиций",
+          "columns": [
+            {
+              "name": "Номенклатура",
+              "synonym": "Номенклатура",
+              "type": "CatalogRef.Номенклатура",
+              "fillChecking": "ShowError"
+            },
+            {
+              "name": "Количество",
+              "synonym": "Количество",
+              "type": "DefinedType.КоличествоТовара",
+              "fillChecking": "ShowError",
+              "note": "В ОбработкаПроверкиЗаполнения проверяется строго > 0"
+            }
+          ]
+        }
+      ],
+      "registerRecords": [
+        {
+          "register": "AccumulationRegister.ТоварыНаСкладах",
+          "recordType": "Receipt",
+          "rows": "Товары",
+          "control": "none",
+          "fields": {
+            "Склад": "Склад",
+            "Номенклатура": "Товары.Номенклатура",
+            "Количество": "Товары.Количество"
+          }
+        },
+        {
+          "register": "InformationRegister.ДатыПоследнихПоступлений",
+          "rows": "Товары",
+          "fields": {
+            "Склад": "Склад",
+            "Номенклатура": "Товары.Номенклатура",
+            "ДатаПоступления": "Дата"
+          }
+        }
+      ],
+      "forms": [
+        {
+          "name": "ФормаДокумента",
+          "formKind": "DocumentForm",
+          "default": true,
+          "mockup": "формы/поступление-товаров.json"
+        }
+      ],
+      "roles": [
+        {
+          "role": "Role.ДобавлениеИзменениеСкладскихДокументов",
+          "rights": ["Read", "Insert", "Update", "Posting", "UndoPosting", "View", "Edit", "InteractivePosting"]
+        }
+      ]
+    },
+    "Document.СписаниеТоваров": {
+      "status": "new",
+      "synonym": "Списание товаров",
+      "purpose": "Списание товаров со склада с контролем остатка",
+      "numberType": "String",
+      "numberLength": 11,
+      "numberAllowedLength": "Variable",
+      "numberPeriodicity": "Year",
+      "checkUnique": true,
+      "autonumbering": true,
+      "posting": "Allow",
+      "realTimePosting": "Deny",
+      "registerRecordsDeletion": "AutoDeleteOnUnpost",
+      "postInPrivilegedMode": true,
+      "unpostInPrivilegedMode": true,
+      "basedOn": ["Document.ПоступлениеТоваров"],
+      "attributes": [
+        {
+          "name": "Склад",
+          "synonym": "Склад",
+          "type": "CatalogRef.Склады",
+          "fillChecking": "ShowError",
+          "indexing": "IndexWithAdditionalOrder",
+          "purpose": "Склад списания"
+        },
+        {
+          "name": "ПричинаСписания",
+          "synonym": "Причина списания",
+          "type": "String",
+          "length": 250,
+          "fillChecking": "ShowError",
+          "purpose": "Основание списания для печатной формы и аудита"
+        },
+        {
+          "name": "Комментарий",
+          "synonym": "Комментарий",
+          "type": "String",
+          "length": 0,
+          "fillChecking": "DontCheck"
+        }
+      ],
+      "tabularSections": [
+        {
+          "name": "Товары",
+          "synonym": "Товары",
+          "fillChecking": "ShowError",
+          "columns": [
+            {
+              "name": "Номенклатура",
+              "synonym": "Номенклатура",
+              "type": "CatalogRef.Номенклатура",
+              "fillChecking": "ShowError"
+            },
+            {
+              "name": "Количество",
+              "synonym": "Количество",
+              "type": "DefinedType.КоличествоТовара",
+              "fillChecking": "ShowError"
+            }
+          ]
+        }
+      ],
+      "registerRecords": [
+        {
+          "register": "AccumulationRegister.ТоварыНаСкладах",
+          "recordType": "Expense",
+          "rows": "Товары",
+          "control": "balance",
+          "fields": {
+            "Склад": "Склад",
+            "Номенклатура": "Товары.Номенклатура",
+            "Количество": "Товары.Количество"
+          },
+          "note": "Контроль отрицательных остатков выполняется в конце транзакции по позициям с Номенклатура.КонтролироватьОстатки"
+        }
+      ]
+    },
+    "Document.КорректировкаОстатковТоваров": {
+      "status": "new",
+      "synonym": "Корректировка остатков товаров",
+      "purpose": "Ввод начальных остатков и выравнивание расхождений по итогам инвентаризации",
+      "numberType": "String",
+      "numberLength": 11,
+      "numberAllowedLength": "Variable",
+      "numberPeriodicity": "Year",
+      "checkUnique": true,
+      "autonumbering": true,
+      "posting": "Allow",
+      "realTimePosting": "Deny",
+      "registerRecordsDeletion": "AutoDeleteOnUnpost",
+      "postInPrivilegedMode": true,
+      "unpostInPrivilegedMode": true,
+      "attributes": [
+        {
+          "name": "Склад",
+          "synonym": "Склад",
+          "type": "CatalogRef.Склады",
+          "fillChecking": "ShowError"
+        },
+        {
+          "name": "Комментарий",
+          "synonym": "Комментарий",
+          "type": "String",
+          "length": 0
+        }
+      ],
+      "tabularSections": [
+        {
+          "name": "Товары",
+          "synonym": "Товары",
+          "fillChecking": "ShowError",
+          "columns": [
+            {
+              "name": "Номенклатура",
+              "synonym": "Номенклатура",
+              "type": "CatalogRef.Номенклатура",
+              "fillChecking": "ShowError"
+            },
+            {
+              "name": "Отклонение",
+              "synonym": "Отклонение",
+              "type": "DefinedType.КоличествоТовара",
+              "fillChecking": "ShowError",
+              "purpose": "Положительное - оприходование, отрицательное - списание"
+            }
+          ]
+        }
+      ],
+      "registerRecords": [
+        {
+          "register": "AccumulationRegister.ТоварыНаСкладах",
+          "recordType": "Receipt",
+          "rows": "Товары",
+          "condition": "Товары.Отклонение > 0",
+          "control": "none",
+          "fields": {
+            "Склад": "Склад",
+            "Номенклатура": "Товары.Номенклатура",
+            "Количество": "Товары.Отклонение"
+          }
+        },
+        {
+          "register": "AccumulationRegister.ТоварыНаСкладах",
+          "recordType": "Expense",
+          "rows": "Товары",
+          "condition": "Товары.Отклонение < 0",
+          "control": "balance",
+          "fields": {
+            "Склад": "Склад",
+            "Номенклатура": "Товары.Номенклатура",
+            "Количество": "= -Товары.Отклонение"
+          }
+        }
+      ]
+    },
+    "AccumulationRegister.ТоварыНаСкладах": {
+      "status": "new",
+      "synonym": "Товары на складах",
+      "purpose": "Оперативный остаток товаров на складах",
+      "registerType": "Balance",
+      "enableTotalsSplitting": true,
+      "dataLockControlMode": "Managed",
+      "dimensions": [
+        {
+          "name": "Склад",
+          "synonym": "Склад",
+          "type": "CatalogRef.Склады",
+          "useInTotals": true,
+          "denyIncompleteValues": true,
+          "purpose": "Место хранения"
+        },
+        {
+          "name": "Номенклатура",
+          "synonym": "Номенклатура",
+          "type": "CatalogRef.Номенклатура",
+          "useInTotals": true,
+          "denyIncompleteValues": true,
+          "purpose": "Учитываемый товар"
+        }
+      ],
+      "resources": [
+        {
+          "name": "Количество",
+          "synonym": "Количество",
+          "type": "DefinedType.КоличествоТовара",
+          "unit": "базовые единицы, >= 0",
+          "purpose": "Доступное количество товара на складе"
+        }
+      ]
+    },
+    "InformationRegister.ДатыПоследнихПоступлений": {
+      "status": "new",
+      "synonym": "Даты последних поступлений",
+      "purpose": "Фиксация даты последнего прихода товара на склад без сканирования оборотов",
+      "informationRegisterPeriodicity": "RecorderPosition",
+      "writeMode": "RecorderSubordinate",
+      "mainFilterOnPeriod": false,
+      "enableTotalsSliceFirst": false,
+      "enableTotalsSliceLast": true,
+      "dimensions": [
+        {
+          "name": "Склад",
+          "synonym": "Склад",
+          "type": "CatalogRef.Склады",
+          "master": true,
+          "mainFilter": true,
+          "denyIncompleteValues": true,
+          "purpose": "Склад приёмки"
+        },
+        {
+          "name": "Номенклатура",
+          "synonym": "Номенклатура",
+          "type": "CatalogRef.Номенклатура",
+          "master": true,
+          "mainFilter": true,
+          "denyIncompleteValues": true,
+          "purpose": "Поступивший товар"
+        }
+      ],
+      "resources": [
+        {
+          "name": "ДатаПоступления",
+          "synonym": "Дата поступления",
+          "type": "Date",
+          "dateFractions": "Date",
+          "purpose": "Дата документа последнего поступления"
+        }
+      ],
+      "note": "Итоги среза последних включены для быстрого отбора актуальной даты без параметра периода (std 708)"
+    },
+    "Report.ОстаткиТоваров": {
+      "status": "new",
+      "synonym": "Остатки товаров",
+      "purpose": "Контроль остатков и движений товаров по складам",
+      "mainDataCompositionSchema": "ОсновнаяСхемаКомпоновкиДанных",
+      "audience": "Кладовщики, менеджеры по закупкам",
+      "sources": [
+        {
+          "object": "AccumulationRegister.ТоварыНаСкладах",
+          "table": "BalanceAndTurnovers"
+        },
+        {
+          "object": "InformationRegister.ДатыПоследнихПоступлений",
+          "table": "SliceLast",
+          "note": "Показывает дату последнего поступления рядом с остатком"
+        }
+      ],
+      "variants": [
+        {
+          "name": "ОстаткиПоСкладам",
+          "presentation": "Остатки по складам",
+          "purpose": "Текущие остатки и дата последнего поступления"
+        },
+        {
+          "name": "ДвиженияТовара",
+          "presentation": "Движения товара",
+          "purpose": "Приход и расход за период по документам"
+        }
+      ],
+      "parameters": [
+        { "name": "Период", "type": "Date", "dateFractions": "Date", "required": true }
+      ],
+      "filters": ["Склад", "Номенклатура", "Склад.ВидСклада"]
+    }
+  }
+}
