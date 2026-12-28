@@ -248,7 +248,7 @@ claude mcp list 2>/dev/null | grep -iE 'edtmcp|codepilot1c'
 Спроси, нужны ли макеты управляемых форм для ТЗ (`tools/form-mockup/README.md`):
 
 - **Нужны** - проверь `python3 --version` (3.9 или новее) и наличие Google Chrome: без него макеты рисуются страницей HTML, но без PNG. Ярлыки `Открыть макеты.cmd` / `Открыть макеты.command` в `tools/form-mockup/` - для аналитика без терминала.
-- **Не нужны** - удали `tools/form-mockup/`, `.claude/skills/form-mockup/`, раздел «Skill `form-mockup`» из `PROJECT.md` и строки дерева в `README.md`.
+- **Не нужны** - удали `tools/form-mockup/`, `.claude/skills/form-mockup/`, раздел «Skill `form-mockup`» из `PROJECT.md` и строки дерева в `README.md` (`tools/mdolib/` оставляй, если используется `tools/metadata-block/`).
 
 ### Шаг 6. Локальные permissions Claude Code и плагин Antigravity
 
