@@ -166,7 +166,7 @@ MCP-инструменты **deferred** - схема раскрывается ч
 | Асинхронные методы (Асинх/Ждать/Обещание) | [`docs/bsl-async.md`](docs/bsl-async.md) |
 | Строгая типизация `// @strict-types` | [`docs/bsl-strict-types.md`](docs/bsl-strict-types.md) |
 | Целостность MDO-файлов | [`docs/mdo-integrity.md`](docs/mdo-integrity.md) |
-| Формат описания блока метаданных (`метаданные.json`): схема, словарь, статусы, движения документов, отчёты | [`docs/metadata-block-format.md`](docs/metadata-block-format.md) |
+| Формат описания блока метаданных (`метаданные.json`): схема, словарь, статусы, движения документов, отчёты; проверка и таблица ТЗ - [`tools/metadata-block/metadatablock.py`](tools/metadata-block/metadatablock.py) | [`docs/metadata-block-format.md`](docs/metadata-block-format.md) |
 | Проектирование метаданных: общие правила, документы и регистры накопления (минимум, стандарты ИТС, проверки) | [`docs/metadata-design-common.md`](docs/metadata-design-common.md), [`docs/metadata-design-documents.md`](docs/metadata-design-documents.md), [`docs/metadata-design-accumulation-registers.md`](docs/metadata-design-accumulation-registers.md) |
 | Общие картинки: способы хранения, манифест `Picture.zip`, порядок создания | [`docs/common-pictures.md`](docs/common-pictures.md) |
 | Рефакторинг | [`docs/bsl-refactoring.md`](docs/bsl-refactoring.md) |

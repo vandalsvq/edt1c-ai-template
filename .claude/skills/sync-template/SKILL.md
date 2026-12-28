@@ -14,15 +14,19 @@ description: Подтянуть переносимые файлы (docs со с�
    - `docs/bsl-*.md`, `docs/bsp-common-modules.md`, `docs/mdo-integrity.md`, `docs/testability.md`
    - `docs/edt-mcp-reference.md`, `docs/codepilot1c-reference.md`, `docs/model-selection.md`, `docs/bsl-check-setup.md`, `docs/yaxunit-bootstrap.md`
    - `docs/skd-mxl-toolkit.md`, `docs/common-pictures.md`, `docs/stage-cycle.md`, `docs/form-layout-rules.md`
+   - `docs/metadata-block-format.md`, `docs/metadata-design-*.md`
    - `.claude/skills/`, `.claude/agents/`, `.agents/skills/`, `.agents/plugins/edt1c-stage/`, `.agents/plugins/chat-manager/`, `.codex/agents/`
    - `tools/` - проходы по правилам: `nested-calls/` (вложенные вызовы и его набор примеров),
      `diff-check/` (механика диффа одним проходом; блок «Настройка под проект» в шапке -
      проектный, не затирать), `usage/` (замер расхода этапа), `form-audit/` (аудит форм) и
      `yaxunit/` (прогон модулей YAxUnit в рабочей базе) - у обоих блок «Настройка под проект» в
      шапке проектный, не затирать; `yaxunit/stand.json` машинный, не переносить; `build-diff/`
-     (сравнение собранных epf/erf/cfe по содержимому), `form-mockup/` (макеты форм 1С для ТЗ, вместе
-     со скиллом `form-mockup`); каталог `tools/form-mockup/calibration/` в проекте - проектный: при
-     заборе не трогать
+     (сравнение собранных epf/erf/cfe по содержимому), `mdolib/` (общая читалка `.mdo` и выгрузки
+     конфигуратора - переносится вместе с `form-mockup/` и `metadata-block/`), `form-mockup/`
+     (макеты форм 1С для ТЗ, вместе со скиллом `form-mockup` и `tools/mdolib/`); каталог
+     `tools/form-mockup/calibration/` в проекте - проектный: при заборе не трогать;
+     `metadata-block/` (формат, валидатор и генератор ТЗ по описанию блока метаданных, вместе с
+     `tools/mdolib/` и `docs/metadata-*.md`)
    - `tools/bsl-audit/` вместе с `docs/bsl-audit.md`, `.claude/skills/bsl-audit/` и `.agents/skills/bsl-audit/` - единый комплект. Переносятся скрипты, `requirements.txt`, руководства, нейтральные `*.example.json` и синтетические тесты. Весь `planning/bsl-audit/` (включая настройки, реестр, историю и отчёты), локальные индексы, окружения и бинарные библиотеки исключены из переноса в обе стороны. При смене версии отпечатков согласовать миграцию решений, не затирать реестр.
    - `licenses/cc-1c-skills-LICENSE`
    - `specs/_template/`, `specs/README.md`, `planning/README.md`
