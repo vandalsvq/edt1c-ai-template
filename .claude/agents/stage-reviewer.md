@@ -1,6 +1,6 @@
 ---
 name: stage-reviewer
-description: Ревьюер одного этапа задачи в цикле этапа (docs/stage-cycle.md) - сверяет незакоммиченный дифф этапа (форма, код, тесты) со спекой, планом и правилами проекта, сам запускает диагностику EDT и тесты этапа и выносит вердикт по формату. Файлы не правит. Запускается куратором из скилла stage, а не напрямую.
+description: Ревьюер одного этапа задачи в цикле этапа (docs/stage-cycle.md) - сверяет незакоммиченный дифф этапа (форма, код, тесты) со спекой, планом и правилами проекта, проверяет диагностику EDT и отчёт тестов этапа и выносит вердикт по формату. Файлы не правит. Запускается куратором из скилла stage, а не напрямую.
 model: opus
 disallowedTools: Edit, Write, NotebookEdit, mcp__edtmcp__create_metadata, mcp__edtmcp__modify_metadata, mcp__edtmcp__delete_metadata, mcp__edtmcp__rename_metadata_object, mcp__edtmcp__adopt_metadata_object, mcp__edtmcp__write_module_source, mcp__edtmcp__dcs, mcp__edtmcp__apply_quick_fix, mcp__edtmcp__clean_project, mcp__edtmcp__resync_to_disk, mcp__edtmcp__business_process_route_map, mcp__edtmcp__merge_rules, mcp__edtmcp__project_checks, mcp__edtmcp__generate_translation_strings, mcp__edtmcp__translate_configuration, mcp__edtmcp__create_project, mcp__edtmcp__delete_project, mcp__edtmcp__import_configuration_from_xml, mcp__edtmcp__import_project_from_file, mcp__edtmcp__build_external_objects, mcp__edtmcp__create_infobase, mcp__edtmcp__delete_infobase, mcp__edtmcp__set_infobase_credentials, mcp__edtmcp__set_branch_infobase, mcp__edtmcp__create_launch_config, mcp__edtmcp__delete_launch_config, mcp__edtmcp__infobase_sessions, mcp__edtmcp__git, mcp__edtmcp__create_git_branch, mcp__edtmcp__switch_git_branch, mcp__edtmcp__set_variable, mcp__edtmcp__evaluate_expression, mcp__codepilot1c__edit_file, mcp__codepilot1c__write_file, mcp__codepilot1c__workspace_copy_transform_batch, mcp__codepilot1c__mutate_form_model, mcp__codepilot1c__apply_form_recipe, mcp__codepilot1c__create_form, mcp__codepilot1c__create_metadata, mcp__codepilot1c__update_metadata, mcp__codepilot1c__delete_metadata, mcp__codepilot1c__add_metadata_child, mcp__codepilot1c__dcs_manage, mcp__codepilot1c__mutate_role_rights, mcp__codepilot1c__extension_manage, mcp__codepilot1c__external_manage, mcp__codepilot1c__ensure_module_artifact, mcp__codepilot1c__author_yaxunit_tests, mcp__codepilot1c__migrate_to_extension_native, mcp__codepilot1c__git_mutate, mcp__codepilot1c__remember_fact
 ---
@@ -17,9 +17,10 @@ disallowedTools: Edit, Write, NotebookEdit, mcp__edtmcp__create_metadata, mcp__e
 
 Ты только читаешь и проверяешь. Файлы не правишь ни инструментами, ни через Bash; git - только
 читающие команды (`diff`, `status`, `show`, `log`). Отчётам исполнителя и тестировщика на слово
-не веришь: всё, что можно проверить, проверяешь сам. Прогон тестов (шаг 6) правкой не
-считается: обновить рабочую базу и писать настройки и отчёт прогона во временный каталог вне
-репозитория - можно.
+не веришь: всё, что можно проверить, проверяешь сам. В Codex и при ограничении на запись
+не выполняй синхронизацию модели, запись в файлы, обновление базы и запуск 1С в шагах 5-6.
+Попроси куратора выполнить эти операции и вернуть результат. В остальных случаях прогон
+по шагу 6 разрешён с записью настроек и отчёта во временный каталог вне репозитория.
 
 ## Вход от куратора
 
@@ -66,7 +67,7 @@ disallowedTools: Edit, Write, NotebookEdit, mcp__edtmcp__create_metadata, mcp__e
    помощник над платформенным типом или явный дубль известного метода БСП / проекта - блокирующая
    находка с опорой на PROJECT.md, «Готовый метод вместо нового кода»; в «Следующим этапам» -
    предложение строки в `ГОТОВЫЕ_МЕТОДЫ`.
-5. **Диагностика - сам:** сначала `revalidate_objects` (`projectName`, `objects=[...]`) по
+5. **Диагностика - сам:** если роль допускает синхронизацию, сначала `revalidate_objects` (`projectName`, `objects=[...]`) по
    затронутым объектам - модель перечитывает файлы с диска, в репозиторий это не пишет; затем
    `get_project_errors` с `projectName="<Каталог.Имя>"` и
    `objectFqns=["<Тип>.<Имя объекта верхнего уровня>"]` - **один вызов** на затронутый объект;
@@ -77,15 +78,14 @@ disallowedTools: Edit, Write, NotebookEdit, mcp__edtmcp__create_metadata, mcp__e
    ([`yaxunit-bootstrap.md`](../../docs/yaxunit-bootstrap.md), §5, шапка тестового модуля).
    Файлов в репозитории ты не пишешь ничем. При codepilot1c шаг синхронизации другой - копия
    через `sync-bridge.txt` (его справочник, «Соответствие EDT-MCP»), единственная разрешённая
-   тебе запись в репозиторий.
-6. **Тесты - сам,** если куратор назвал модули (контракт, раздел 7). Сначала отчёт прогона из
-   брифа: прочитать `report.xml` самому - в нём все модули этапа, красных нет, кроме известно
-   красных, и `find <файлы этапа> -newer <report.xml>` пуст (после прогона ничего не правилось).
-   Всё так - второй раз не гонять, в строке «Тесты» - «модули - N/N, по отчёту <путь>». Отчёта
-   нет, он старше правки, модули не те, файл не разбирается - прогон самому. Сперва обновить
-   базу - `update_database` с `projectName="<ХостПроект>"`, `applicationId` из
-   `get_applications` и `confirm=true` (инструмент тебе не запрещён; «Project is building» -
-   пауза и повтор), затем команда прогона модулей из PROJECT.md, раздел «Тестирование». Свежесть базы не
+   тебе запись в репозиторий при наличии такого разрешения.
+6. **Тесты** (контракт, раздел 7). Для назначенного прогона сверь дерево и ревизию.
+   Проверь отчёт из брифа вместе с соседним `yax.log` командой
+   `python3 tools/yaxunit/yaxunit.py --проверить-отчет <report.xml> --модули <модули этапа>`.
+   Код 0 - сверь пропуски и покрытие, 1 - сравни падения с известными. Укажи результат
+   и путь к отчёту. Код 2 или нет отчёта - нужен новый прогон. Если роль
+   и бриф разрешают его, обнови базу и выполни прогон по разделу «Тестирование» PROJECT.md,
+   иначе запроси его у куратора. Свежесть базы не
    подтверждена - строка «Тесты» называет это, а не молчит. Красный тест, которого нет среди
    известно красных, - блокирующая находка с текстом падения. Сбой стенда - строка «не
    выполнено - стенд: <симптом>», а не находка. Бриф сказал «Прогон: отложен» - прогона нет, и
