@@ -27,6 +27,11 @@ description: Подтянуть переносимые файлы (docs со с�
      `tools/form-mockup/calibration/` в проекте - проектный: при заборе не трогать;
      `metadata-block/` (формат, валидатор и генератор ТЗ по описанию блока метаданных, вместе с
      `tools/mdolib/` и `docs/metadata-*.md`)
+   - `tools/read-sections/` вместе с инструкциями профилей Codex и Antigravity. Сверить имена
+     ролей и заголовки регламента через `python3 -B tools/read-sections/read-sections.py --check`.
+     При первом переносе адаптировать `profiles.json` под проект, при обновлении сохранить его
+     настройки. Для основной сессии предложить точечную правку проектных `AGENTS.md` и
+     `GEMINI.md` по памятке инструмента.
    - `tools/bsl-audit/` вместе с `docs/bsl-audit.md`, `.claude/skills/bsl-audit/` и `.agents/skills/bsl-audit/` - единый комплект. Переносятся скрипты, `requirements.txt`, руководства, нейтральные `*.example.json` и синтетические тесты. Весь `planning/bsl-audit/` (включая настройки, реестр, историю и отчёты), локальные индексы, окружения и бинарные библиотеки исключены из переноса в обе стороны. При смене версии отпечатков согласовать миграцию решений, не затирать реестр.
    - `licenses/cc-1c-skills-LICENSE`
    - `specs/_template/`, `specs/README.md`, `planning/README.md`
