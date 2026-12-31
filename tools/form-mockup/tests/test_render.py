@@ -4,12 +4,15 @@
 """
 
 import base64
+import html
+import http.server
 import json
 import re
 import shutil
 import os
 import subprocess
 import sys
+import threading
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -312,6 +315,61 @@ class ChromeSmokeTest(unittest.TestCase):
         self.assertEqual(layout.errors, [])
         self.assertEqual([note for note in layout.notes if "Еще" in note], [])
 
+    def test_html_document(self):
+        source = ('<style>p{color:red}</style><p onclick="alert(1)">НДС</p>'
+                  '<meta http-equiv="refresh" content="0;url=/bad"><link rel="preconnect" href="/bad">'
+                  '<img src="/bad"><iframe src="/bad"></iframe><a href="/bad">Текст</a>'
+                  '</script><script>parent.alert(1)</script><!--<script>/*FM_SCRIPT*/')
+        model = {"version": 1, "form": {"items": [
+            {"type": "HTMLDocumentField", "name": "Лента", "sample": source},
+            {"type": "HTMLDocumentField", "name": "Пусто"}]}}
+        path = self.folder / "html.json"
+        path.write_text(json.dumps(model), encoding="utf-8")
+        url = build(path, self.folder).resolve().as_uri() + "#" + render.state_hash()
+        dom = render.run_chrome(CHROME, ["--virtual-time-budget=3000", "--dump-dom", url])
+        frames = re.findall(r'<iframe [^>]*sandbox=""[^>]*srcdoc="([^"]*)"', dom)
+        self.assertEqual(len(frames), 1)
+        doc = html.unescape(frames[0])
+        self.assertIn("default-src 'none'", doc)
+        self.assertIn("<style>p{color:red}</style><p>НДС</p>", doc)
+        self.assertNotRegex(doc, "onclick|alert|/bad|<iframe|refresh")
+        self.assertIn("Поле HTML-документа", dom.split('<script id="fm-data"')[0])
+
+    def test_html_document_no_requests(self):
+        requests = []
+
+        class Probe(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                requests.append(self.path)
+                self.send_response(204)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        with http.server.HTTPServer(("127.0.0.1", 0), Probe) as server:
+            url = f"http://127.0.0.1:{server.server_port}"
+            source = (f'<style>@import "{url}/css"; p {{background:url({url}/image)}}</style>'
+                      f'<img src="{url}/img"><p>Текст</p><script>fetch("{url}/js")</script>'
+                      f'<meta http-equiv="refresh" content="0;url={url}/redirect">')
+            model = {"version": 1, "form": {"items": [
+                {"type": "HTMLDocumentField", "name": "Поле", "sample": source}]}}
+            path = self.folder / "offline.json"
+            path.write_text(json.dumps(model), encoding="utf-8")
+            page = build(path, self.folder)
+            # Контрольный запрос со страницы подтверждает доступность приёмника.
+            page.write_text(page.read_text(encoding="utf-8").replace("</body>", f'<img src="{url}/control"></body>'),
+                            encoding="utf-8")
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                dom = render.run_chrome(CHROME, ["--virtual-time-budget=3000", "--dump-dom", page.as_uri()])
+            finally:
+                server.shutdown()
+                thread.join()
+            self.assertIn('<iframe class="fm-html-frame"', dom)
+            self.assertEqual(requests, ["/control"])
+
     def test_style_colors_from_styles(self):
         """Цвет стиля рисуется значением из `styles`; без значения - без цвета."""
         model = {"version": 1, "styles": {"ГиперссылкаЦвет": "#1C55AE", "FormBackColor": "#FFFFFF"}, "form": {
@@ -521,6 +579,22 @@ class ChromeSmokeTest(unittest.TestCase):
         self.assertNotIn("НеВПодвале", dom, "колонка с «Отображать в подвале» = Ложь - пустая ячейка подвала")
         self.assertIn('<span class="fm-hyperlink">ЗначениеСсылкой<', dom)
         self.assertIn('<span class="fm-td-wrap">ДлинноеОписание<', dom)
+
+    def test_incell_link_and_plain_text(self):
+        """Ссылка действует только на свой текст, в том числе в разных строках дерева."""
+        model = {"version": 1, "form": {"title": "Соединения", "items": [
+            {"type": "Table", "name": "Связи", "representation": "Tree", "items": [
+                {"type": "ColumnGroup", "name": "Слева", "group": "InCell", "items": [
+                    {"type": "InputField", "name": "Набор", "cellHyperlink": True},
+                    {"type": "InputField", "name": "Поле"}]}],
+             "sample": [{"level": 0, "values": ["Товары", ""]},
+                        {"level": 1, "values": ["", "Склад"]},
+                        {"level": 0, "values": ["Остатки", "Количество"]}]}]}}
+        dom = self.dump(model, "incell-link")
+        self.assertIn('<span class="fm-hyperlink">Товары</span>', dom)
+        self.assertIn('>Склад</span>', dom)
+        self.assertNotIn('class="fm-hyperlink">Склад', dom)
+        self.assertIn('<span class="fm-hyperlink">Остатки</span>, Количество', dom)
 
     def test_button_takes_form_command(self):
         """Кнопка команды формы без своих заголовка, картинки, отображения - от команды."""
@@ -792,10 +866,10 @@ class RenderFixesTest(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    def dom(self, model: dict) -> str:
+    def dom(self, model: dict, actions=None) -> str:
         path = self.folder / "model.json"
         path.write_text(json.dumps(model, ensure_ascii=False), encoding="utf-8")
-        url = build(path, self.folder).resolve().as_uri() + "#" + render.state_hash()
+        url = build(path, self.folder).resolve().as_uri() + "#" + render.state_hash(actions=actions)
         dom = render.run_chrome(CHROME, ["--virtual-time-budget=3000", "--dump-dom", url])
         return re.sub(r"<script.*?</script>|<style.*?</style>", "", dom, flags=re.S)
 
@@ -817,6 +891,40 @@ class RenderFixesTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r'data-command="[^"]*StandardCommand\.MoveUp"', bar.group(0))), 1,
                          "«Вверх» - только кнопкой группы «Стрелки»")
         self.assertIn('data-command="StandardCommand.Add"', bar.group(0), "неразмещенное «Добавить» - в группе")
+
+    def test_tree_sample_expansion(self):
+        sample = [{"level": level, "values": [name, i]} for i, (name, level) in enumerate(
+            [("Счёт", 0), ("Наборы", 1), ("Запросы", 2), ("Товары", 3), ("Шаблон", 1), ("Акт", 0)])]
+        sample[1]["collapsed"] = True
+        model = {"version": 1, "form": {"title": "Дерево", "items": [
+            {"type": "Table", "name": "Узлы", "representation": "Tree",
+             "items": [{"type": "LabelField", "name": "Имя"}, {"type": "InputField", "name": "Значение"}],
+             "sample": sample}]}}
+        dom = self.dom(model)
+        self.assertEqual(re.findall(r'data-level="(\d+)"', dom), ["0", "1", "2", "3", "1", "0"])
+        self.assertEqual(re.findall(r'class="fm-tree-toggle"[^>]+data-row="(\d+)"', dom), ["0", "1", "2"])
+        self.assertEqual(len(re.findall(r'class="fm-td[^"]*"[^>]*display: none', dom)), 4)
+        opened = self.dom(model, ["branch:Узлы:0", "branch:Узлы:0", "branch:Узлы:1"])
+        self.assertNotRegex(opened, r'class="fm-td[^"]*"[^>]*display: none')
+        self.assertEqual(opened.count('aria-expanded="true"'), 3)
+        self.assertIn('fm-table-view fm-tree-scroll', opened)
+        closed = self.dom(model, ["branch:Узлы:0"])
+        self.assertEqual(len(re.findall(r'class="fm-td[^"]*"[^>]*display: none', closed)), 8)
+
+    def test_tree_row_pictures(self):
+        sample = [{"level": 0, "values": ["Счёт"], "picture": "StdPicture.Print"},
+                  {"level": 1, "values": ["Лист"], "picture": "CommonPicture.Лист"},
+                  {"level": 1, "values": ["Без картинки"]}]
+        model = {"version": 1, "pictures": {"CommonPicture.Лист": "data:image/svg+xml,%3Csvg/%3E"},
+                 "form": {"title": "Дерево", "items": [
+                     {"type": "Table", "name": "Узлы", "representation": "Tree",
+                      "items": [{"type": "LabelField", "name": "Имя"}], "sample": sample}]}}
+        dom = self.dom(model, ["branch:Узлы:0", "branch:Узлы:0"])
+        self.assertEqual(dom.count('class="fm-tree-picture"'), 2)
+        self.assertNotIn("fm-picture-stub", dom)
+        self.assertIn('class="fm-tree-picture"><img class="fm-img" src="data:image/svg+xml,', dom)
+        self.assertEqual(dom.count('class="fm-tree-toggle"'), 1)
+        self.assertEqual(dom.count("padding-left: 58px"), 2, "подписи соседей выровнены")
 
     def test_tree_first_column_holds_indent(self):
         """Первая колонка дерева не уже содержимого с отступом уровня: узкая колонка-флажок не отдает отступ

@@ -120,14 +120,14 @@ def assemble(title: str, data: dict, styles: list, scripts: list, template_name:
     template = (RENDER_DIR / template_name).read_text(encoding="utf-8")
     style = "\n".join((RENDER_DIR / name).read_text(encoding="utf-8") for name in styles)
     script = "\n".join((RENDER_DIR / name).read_text(encoding="utf-8") for name in scripts)
-    # `</` в JSON внутри <script> закрыл бы тег - экранируем
-    data_text = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    # Закрывающий тег и начало HTML-комментария не должны менять разбор блока данных.
+    data_text = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
     page = template.replace("{{TITLE}}", html.escape(title))
     if icon:
         page = page.replace("</title>", "</title>\n" + icon_links(), 1)
     page = page.replace("/*FM_STYLE*/", style, 1)
-    page = page.replace("/*FM_DATA*/", data_text, 1)
-    return page.replace("/*FM_SCRIPT*/", script, 1)
+    page = page.replace("/*FM_SCRIPT*/", script, 1)
+    return page.replace("/*FM_DATA*/", data_text, 1)
 
 
 def windows_paths(relative: str) -> list:

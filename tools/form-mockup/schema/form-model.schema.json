@@ -62,6 +62,8 @@
       "note": "примечание для ТЗ; в форму не переносится",
       "generated": "отметка для сверки формы с макетом (compare): element - элемент целиком создает код или выводит платформа, title - заголовок в макете - пример текста, который подменит код; в форму не переносится",
       "sample": "пример значения для картинки; в 1С значение приходит из данных",
+      "level": "уровень строки примера дерева, корень - 0",
+      "values": "ячейки строки примера дерева",
       "renamedFrom": "прежнее имя для сравнения версий формы; в 1С - переименование элемента",
       "sourceType": "вид элемента в исходном XML, который импорт не распознал (вид модели Unknown - заглушка)",
       "pictures": "данные картинок для рисования макета; в 1С - общие картинки конфигурации",
@@ -286,6 +288,7 @@
         { "$ref": "#/$defs/Popup" },
         { "$ref": "#/$defs/Addition" },
         { "$ref": "#/$defs/PictureField" },
+        { "$ref": "#/$defs/HTMLDocumentField" },
         { "$ref": "#/$defs/StubField" },
         { "$ref": "#/$defs/Unknown" }
       ]
@@ -300,6 +303,7 @@
         { "$ref": "#/$defs/LabelField" },
         { "$ref": "#/$defs/ColumnGroup" },
         { "$ref": "#/$defs/PictureField" },
+        { "$ref": "#/$defs/HTMLDocumentField" },
         { "$ref": "#/$defs/StubField" },
         { "$ref": "#/$defs/Unknown" }
       ]
@@ -552,6 +556,22 @@
       "required": ["type", "name"],
       "unevaluatedProperties": false
     },
+    "sampleCells": {
+      "type": "array",
+      "items": { "type": ["string", "number", "boolean"] }
+    },
+    "sampleRow": {
+      "type": ["array", "object"],
+      "items": { "$ref": "#/$defs/sampleCells/items" },
+      "properties": {
+        "level": { "type": "integer", "minimum": 0 },
+        "values": { "$ref": "#/$defs/sampleCells" },
+        "picture": { "type": "string", "pattern": "\\S" },
+        "collapsed": { "type": "boolean" }
+      },
+      "required": ["level", "values"],
+      "additionalProperties": false
+    },
     "Table": {
       "type": "object",
       "allOf": [{ "$ref": "#/$defs/base" }, { "$ref": "#/$defs/dataBase" }],
@@ -583,10 +603,7 @@
         "items": { "type": "array", "items": { "$ref": "#/$defs/columnItem" } },
         "sample": {
           "type": "array",
-          "items": {
-            "type": "array",
-            "items": { "type": ["string", "number", "boolean"] }
-          }
+          "items": { "$ref": "#/$defs/sampleRow" }
         }
       },
       "required": ["type", "name"],
@@ -640,6 +657,16 @@
       "required": ["type", "name"],
       "unevaluatedProperties": false
     },
+    "HTMLDocumentField": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/base" }, { "$ref": "#/$defs/dataBase" }],
+      "properties": {
+        "type": { "const": "HTMLDocumentField" },
+        "sample": { "type": "string" }
+      },
+      "required": ["type", "name"],
+      "unevaluatedProperties": false
+    },
     "StubField": {
       "type": "object",
       "allOf": [{ "$ref": "#/$defs/base" }, { "$ref": "#/$defs/dataBase" }],
@@ -649,7 +676,6 @@
             "SpreadsheetDocumentField",
             "TextDocumentField",
             "FormattedDocumentField",
-            "HTMLDocumentField",
             "PlannerField",
             "ChartField",
             "GanttChartField",

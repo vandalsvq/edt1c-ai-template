@@ -77,7 +77,7 @@ AUTOSTOP_ENV = "FORMMOCKUP_AUTOSTOP"
 # Свойства-структура: в панели свойств их нет, их правит дерево
 STRUCTURE = {"type", "items", "commandBar"}
 # Поля формы: у них `type` правится в панели как «Вид»
-FIELD_DEFS = ["InputField", "CheckBoxField", "RadioButtonField", "LabelField", "PictureField", "StubField"]
+FIELD_DEFS = ["InputField", "CheckBoxField", "RadioButtonField", "LabelField", "PictureField", "HTMLDocumentField", "StubField"]
 # Русские имена стандартных картинок - из списка скрипта выгрузки (`|Имя;Name`)
 STD_NAMES_PATH = ROOT / "1c" / "ВыгрузитьСтандартныеКартинки.bsl"
 FORM_KINDS = ["DocumentObjectForm", "CatalogObjectForm", "ListForm", "ChoiceForm", "DataProcessorForm"]
@@ -172,8 +172,8 @@ def field_spec(validator: SchemaValidator, raw: dict) -> dict:
     if kind == ["string", "number"]:
         return {"input": "simple"}
     if kind == "array":
-        items = validator.resolve(node.get("items", {}))
-        return {"input": "rows" if items.get("type") == "array" else "list"}
+        row = node.get("items", {}).get("$ref") == "#/$defs/sampleRow"
+        return {"input": "rows" if row else "list"}
     if kind == "object":
         return {"input": "font", "keys": list(node.get("properties", {}))}
     raise ValueError(f"вид поля панели не определен: {raw}")

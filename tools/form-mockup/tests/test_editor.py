@@ -93,6 +93,33 @@ class SelectionTest(unittest.TestCase):
         self.server = Server(source, editor_class)
         return self.server
 
+    def test_html_document(self):
+        path = temp_dir() / "html.json"
+        path.write_text(dump({"version": 1, "form": {"items": [
+            {"type": "HTMLDocumentField", "name": "Лента"}]}}), encoding="utf-8")
+        server = self.open(path)
+        start = ["tree:Лента", "choose:sample"]
+        source = "<p>Ставка</p>\n<b>НДС</b>"
+        edit = start + ["dlg-set:.fe-html-source=" + source, "ok"]
+        undone = page(server, edit + ["undo"])
+        self.assertEqual(undone["errors"], [])
+        self.assertNotIn("sample", find(undone["model"]["form"], "Лента"))
+        saved = page(server, edit + ["undo", "redo", "save", "check"])
+        self.assertEqual(saved["errors"], [])
+        self.assertFalse(saved["dirty"])
+        self.assertEqual(find(json.loads(server.path.read_text(encoding="utf-8"))["form"], "Лента")["sample"], source)
+        reopened = page(server, start + ["dlg-set:.fe-html-source=Другое", "cancel", "choose:sample", "ok"])
+        self.assertEqual(reopened["errors"], [])
+        self.assertEqual(find(reopened["model"]["form"], "Лента")["sample"], source)
+        changed = page(server, ["tree:Лента", "set:type=InputField"])
+        self.assertEqual(changed["errors"], [])
+        field = find(changed["model"]["form"], "Лента")
+        self.assertEqual(field["type"], "InputField")
+        self.assertNotIn("sample", field)
+        cleared = page(server, start + ["dlg-set:.fe-html-source=", "ok"])
+        self.assertEqual(cleared["errors"], [])
+        self.assertNotIn("sample", find(cleared["model"]["form"], "Лента"))
+
     def test_form_not_squeezed_by_column(self):
         """Макет - тот же вид, что у render: окно формы своей ширины, узкая колонка его не сжимает."""
         server = self.open(ROOT / "examples" / "spisok-zakazov.json")
@@ -806,6 +833,90 @@ class CommandsPanelTest(unittest.TestCase):
     def test_keys(self):
         result = page(self.server, ["left:commands", "key:ArrowDown", "key:ArrowDown"])
         self.assertEqual(result["cmdSelected"], "@cmd:" + result["cmdRows"][1]["name"])
+
+
+@unittest.skipUnless(CHROME, "Chrome не найден")
+class TreeRowsTest(unittest.TestCase):
+    def setUp(self):
+        source = temp_dir() / "model.json"
+        source.write_text(dump({"version": 1, "form": {"title": "Проверка", "items": [
+            {"type": "Table", "name": "Узлы", "representation": "Tree",
+             "items": [{"type": "LabelField", "name": "Имя"}, {"type": "InputField", "name": "Значение"}],
+             "sample": [["Счёт", "002"], ["Наборы", False], ["Шаблон", 0]]}]}}), encoding="utf-8")
+        self.server = Server(source, src=EDT_SRC)
+        self.addCleanup(self.server.close)
+        self.start = ["tree:Узлы", "choose:sample"]
+
+    def test_branches_round_trip(self):
+        result = page(self.server, self.start + ["row:1", "list:child=Запросы|3", "list:child=Товары|true",
+                      "row:2", "foldrow", "row:0", "list:add=Акт|false", "ok", "undo", "redo", "save", "check"])
+        self.assertEqual(result["errors"], [])
+        self.assertFalse(result["dirty"])
+        expected = [{"level": 0, "values": ["Счёт", "002"]}, {"level": 1, "values": ["Наборы", False]},
+                    {"level": 2, "values": ["Запросы", 3], "collapsed": True},
+                    {"level": 3, "values": ["Товары", True]}, {"level": 1, "values": ["Шаблон", 0]},
+                    {"level": 0, "values": ["Акт", False]}]
+        saved = json.loads(self.server.path.read_text(encoding="utf-8"))
+        self.assertEqual(find(saved["form"], "Узлы")["sample"], expected)
+        reopened = page(self.server, self.start + ["row:1", "list:delete", "cancel", "set:representation=List", "undo"])
+        self.assertEqual(reopened["errors"], [])
+        self.assertEqual(find(reopened["model"]["form"], "Узлы")["sample"], expected)
+        plain = page(self.server, ["tree:Узлы", "set:representation=List"])
+        self.assertEqual(find(plain["model"]["form"], "Узлы")["sample"], [row["values"] for row in expected])
+
+    def test_row_picture(self):
+        choose = "dlg-click:.fe-pick-chosen .fe-tree-choose"
+        clear = "dlg-click:.fe-pick-chosen .fe-tree-clear"
+        draft = self.start + ["row:1", choose, "picture:StdPicture.Print", "ok"]
+        cancelled = page(self.server, draft + ["cancel"])
+        self.assertEqual(cancelled["errors"], [])
+        self.assertFalse(cancelled["dirty"])
+        self.assertNotIn("pictures", cancelled["model"])
+        undone = page(self.server, draft + ["ok", "undo"])
+        self.assertEqual(undone["errors"], [])
+        self.assertFalse(undone["dirty"])
+        self.assertNotIn("pictures", undone["model"])
+        result = page(self.server, draft + ["list:down", choose, "picture:StdPicture.Post", "cancel",
+                                           "ok", "undo", "redo", "save", "check"])
+        self.assertEqual(result["errors"], [])
+        self.assertFalse(result["dirty"])
+        saved = json.loads(self.server.path.read_text(encoding="utf-8"))
+        self.assertEqual(list(saved["pictures"]), ["StdPicture.Print"])
+        rows = find(saved["form"], "Узлы")["sample"]
+        self.assertEqual(rows[2], {"level": 1, "values": ["Наборы", False], "picture": "StdPicture.Print"})
+        self.assertNotIn("picture", rows[1])
+        reopened = page(self.server, self.start + ["row:2", choose])
+        self.assertEqual(reopened["dialog"]["value"], "StdPicture.Print")
+        common = "CommonPicture._ДемоЗначок"
+        changed = page(self.server, self.start + ["row:2", choose, "picture:" + common, "ok", "ok", "save"])
+        self.assertEqual(changed["errors"], [])
+        self.assertEqual(find(changed["model"]["form"], "Узлы")["sample"][2]["picture"], common)
+        self.assertTrue(changed["model"]["pictures"][common].startswith("data:image/"))
+        cleared = page(self.server, self.start + ["row:2", clear, "ok", "save"])
+        self.assertEqual(cleared["errors"], [])
+        self.assertNotIn("picture", find(cleared["model"]["form"], "Узлы")["sample"][2])
+
+    def test_move_with_children(self):
+        result = page(self.server, self.start + ["row:1", "list:child=Товары", "row:1", "list:down",
+                      "list:indent", "list:outdent", "list:up", "list:outdent", "list:up", "ok"])
+        self.assertEqual(result["errors"], [])
+        sample = find(result["model"]["form"], "Узлы")["sample"]
+        self.assertEqual([(r["level"], r["values"][0]) for r in sample],
+                         [(0, "Наборы"), (1, "Товары"), (0, "Счёт"), (1, "Шаблон")])
+
+    def test_rebuild_from_empty(self):
+        result = page(self.server, self.start + ["list:delete", "list:add=Корень", "list:child=Лист",
+                      "row:0", "foldrow", "row:1", "list:delete", "list:add=Другой", "ok", "save"])
+        self.assertEqual(result["errors"], [])
+        self.assertFalse(result["dirty"])
+        self.assertEqual(find(result["model"]["form"], "Узлы")["sample"],
+                         [{"level": 0, "values": ["Корень"]}, {"level": 0, "values": ["Другой"]}])
+
+    def test_legacy_unchanged(self):
+        result = page(self.server, self.start + ["ok"])
+        self.assertEqual(result["errors"], [])
+        self.assertFalse(result["dirty"])
+        self.assertEqual(find(result["model"]["form"], "Узлы")["sample"][0], ["Счёт", "002"])
 
 
 @unittest.skipUnless(CHROME, "Chrome не найден")
