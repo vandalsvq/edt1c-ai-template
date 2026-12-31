@@ -220,6 +220,9 @@ Bash по правилам веток.
 - `get_metadata_details` показывает у командной панели `visible: false`, хотя в `.form` она
   такая же, как у форм из дизайнера: EDT пишет в файл только `<visible>true</visible>`,
   отсутствие строки и есть умолчание. Не правка.
+- У новой обычной группы (`UsualGroup`) после `create_metadata` признак «Объединённая»
+  может остаться выключенным. Явно задайте `{name: "united", value: true}` через
+  `modify_metadata`, кроме двух разнотипных колонок ([правила раскладки](form-layout-rules.md#3-раскладка)).
 - Динамический список - `modify_metadata` со свойствами `queryText` / `customQuery` /
   `mainTable` или `dcs`; голый тип `DynamicList` отклоняется.
 
