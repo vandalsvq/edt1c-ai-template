@@ -15,13 +15,13 @@ description: Отправить правки переносимых файлов
 
 1. **Проверка контекста.** Если текущий репозиторий - сам шаблон (`edt1c-ai-template`), остановиться: подниматься некуда.
 
-2. **Рабочая копия шаблона.** Спроси у пользователя путь к локальному клону шаблона; если его нет - склонируй `git@github.com:vandalsvq/edt1c-ai-template.git` во временный каталог. В клоне: `git fetch origin && git switch -c sync/<кратко-о-правке> origin/main`. Работать **только** в этом клоне, не в каталоге проекта.
+2. **Рабочая копия шаблона.** Спроси у пользователя путь к локальному клону шаблона; если его нет - склонируй `git@github.com:vandalsvq/edt1c-ai-template.git` во временный каталог. В клоне: `git fetch origin && git switch -c sync/<проект>-<ГГГГ-ММ-ДД> origin/main`. Работать **только** в этом клоне, не в каталоге проекта.
 
 3. **Переносимый набор** (только эти пути, остальное не поднимать):
    - `docs/bsl-*.md`, `docs/bsp-common-modules.md`, `docs/mdo-integrity.md`, `docs/testability.md`
    - `docs/edt-mcp-reference.md`, `docs/codepilot1c-reference.md`, `docs/model-selection.md`, `docs/bsl-check-setup.md`, `docs/yaxunit-bootstrap.md`
    - **вызовы MCP** в ролях, скиллах и `docs/` шаблона - EDT-MCP. Проект на EDT-MCP поднимает их как есть; проект на codepilot1c поднимает правку без замены вызовов на codepilot1c (шаблон на них не переписывается), а свою находку о codepilot1c - в `docs/codepilot1c-reference.md`, в том числе в таблицу «Соответствие EDT-MCP»
-   - `docs/skd-mxl-toolkit.md`, `docs/common-pictures.md`, `docs/stage-cycle.md`, `docs/form-layout-rules.md`
+   - `docs/skd-mxl-toolkit.md`, `docs/common-pictures.md`, `docs/stage-cycle.md`, `docs/form-layout-rules.md`, `docs/parallel-work.md`
    - `docs/metadata-block-format.md`, `docs/metadata-design-*.md`
    - `.claude/skills/` - **кроме** `skd-*` и `mxl-*`; `.claude/agents/`, `.agents/skills/`, `.agents/plugins/edt1c-stage/`, `.agents/plugins/chat-manager/`, `.codex/agents/`
    - `tools/` - проходы по правилам: `nested-calls/` (вложенные вызовы и его набор примеров),
@@ -34,7 +34,8 @@ description: Отправить правки переносимых файлов
      (макеты форм 1С для ТЗ, вместе со скиллом `form-mockup` и `tools/mdolib/`); каталог
      `tools/form-mockup/calibration/` в проекте - проектный: не поднимать; `metadata-block/`
      (формат, валидатор и генератор ТЗ по описанию блока метаданных, вместе с `tools/mdolib/` и
-     `docs/metadata-*.md`)
+     `docs/metadata-*.md`), `parallel-work/` (координация параллельной работы с одним EDT и
+     `worktree` рядом, вместе с `docs/parallel-work.md` и скиллом `parallel-work`)
    - `tools/read-sections/` вместе с инструкциями профилей Codex и Antigravity. Сверить имена
      ролей и заголовки регламента через `python3 -B tools/read-sections/read-sections.py --check`.
      В `profiles.json` сохранить универсальные имена ролей и заголовки шаблона. Настройки
