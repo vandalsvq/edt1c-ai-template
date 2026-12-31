@@ -207,6 +207,13 @@ create` точку запрещает), но инструменты, котор�
 
 **Шаг 1. Обновление базы:**
 
+Если в репозитории активна параллельная задача (`python3 tools/parallel-work/parallel-work.py status`),
+перед обновлением базы и прогоном **каждая** сессия захватывает блокировку общей ИБ
+(`parallel-work.py lock acquire --task <id> --operation "update_database + yaxunit"`), запускает
+`yaxunit.py` строго с `--модули <свои модули>` (не `--дифф`) и после завершения (в том числе при
+ошибке) снимает блокировку выданным токеном (`lock release --token <токен>`), см.
+[`docs/parallel-work.md`](parallel-work.md), раздел 5.
+
 ```text
 revalidate_objects(projectName="<Каталог.Имя>", objects=[...])   # правка мимо EDT; тесты - projectName проекта тестов
 get_applications(projectName="<ХостПроект>")                      # applicationId

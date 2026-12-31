@@ -13,7 +13,7 @@ description: Подтянуть переносимые файлы (docs со с�
 2. **Переносимый набор** (только эти пути, остальное не трогать):
    - `docs/bsl-*.md`, `docs/bsp-common-modules.md`, `docs/mdo-integrity.md`, `docs/testability.md`
    - `docs/edt-mcp-reference.md`, `docs/codepilot1c-reference.md`, `docs/model-selection.md`, `docs/bsl-check-setup.md`, `docs/yaxunit-bootstrap.md`
-   - `docs/skd-mxl-toolkit.md`, `docs/common-pictures.md`, `docs/stage-cycle.md`, `docs/form-layout-rules.md`
+   - `docs/skd-mxl-toolkit.md`, `docs/common-pictures.md`, `docs/stage-cycle.md`, `docs/form-layout-rules.md`, `docs/parallel-work.md`
    - `docs/metadata-block-format.md`, `docs/metadata-design-*.md`
    - `.claude/skills/`, `.claude/agents/`, `.agents/skills/`, `.agents/plugins/edt1c-stage/`, `.agents/plugins/chat-manager/`, `.codex/agents/`
    - `tools/` - проходы по правилам: `nested-calls/` (вложенные вызовы и его набор примеров),
@@ -26,7 +26,11 @@ description: Подтянуть переносимые файлы (docs со с�
      (макеты форм 1С для ТЗ, вместе со скиллом `form-mockup` и `tools/mdolib/`); каталог
      `tools/form-mockup/calibration/` в проекте - проектный: при заборе не трогать;
      `metadata-block/` (формат, валидатор и генератор ТЗ по описанию блока метаданных, вместе с
-     `tools/mdolib/` и `docs/metadata-*.md`)
+     `tools/mdolib/` и `docs/metadata-*.md`), `parallel-work/` (координация параллельной работы с
+     одним EDT и `worktree` рядом, вместе с `docs/parallel-work.md` и скиллом `parallel-work`;
+     поскольку `PROJECT.md` не перезаписывается, при первом заборе предложите дописать в
+     `PROJECT.md` проекта блок `Skill parallel-work`, правило про манифесты в «Ветки и коммиты» и
+     обязательную блокировку `ib.lock` в «Тестирование»)
    - `tools/read-sections/` вместе с инструкциями профилей Codex и Antigravity. Сверить имена
      ролей и заголовки регламента через `python3 -B tools/read-sections/read-sections.py --check`.
      При первом переносе адаптировать `profiles.json` под проект, при обновлении сохранить его
