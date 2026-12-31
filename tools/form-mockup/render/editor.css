@@ -590,6 +590,27 @@ select.fe-format-value {
 .fe-format-shown { padding: 5px 10px; min-width: 220px; min-height: 18px; border-radius: var(--fe-radius); background: var(--fe-surface); border: 1px solid var(--fe-line); white-space: pre; font-weight: 500; }
 .fe-format-result { font: 12.5px var(--fe-mono); color: var(--fe-text); }
 
+/* Строки дерева: ширина первой колонки учитывает отступ самой глубокой строки. */
+/* Щелчок по документу выбирает поле. В окне редактора доступна прокрутка примера. */
+.fm-html > .fm-html-frame { pointer-events: none; }
+.fe-html-editor { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; height: 50vh; }
+.fe-html-editor > * { box-sizing: border-box; min-width: 0; border: 1px solid var(--fe-line); border-radius: var(--fe-radius); }
+.fe-html-source { resize: none; padding: 10px; font: 13px/1.5 monospace; }
+.fe-html-sample, .fe-tree-sample { text-align: left; padding: 0 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fe-tree-bar { flex-wrap: wrap; }
+.fe-tree-rows .fe-list-row { min-width: max-content; }
+.fe-tree-rows .fe-list-cell { display: flex; padding: 0; min-width: 140px; }
+.fe-tree-picture { width: 68px; display: flex; align-items: center; gap: 3px; }
+.fe-tree-picture button { cursor: pointer; border: 1px solid transparent; border-radius: var(--fe-radius); background: transparent; color: inherit; height: 24px; }
+.fe-tree-picture .fe-tree-choose { width: 34px; display: grid; place-items: center; border-color: var(--fe-line); background: var(--fe-surface); }
+.fe-tree-picture img { width: 16px; height: 16px; object-fit: cover; object-position: left center; }
+.fe-tree-picture button:hover { border-color: var(--fe-accent); }
+.fe-tree-rows .fe-list-cell:nth-child(3) { min-width: var(--first-cell); }
+.fe-tree-rows .fe-list-head { position: sticky; top: -4px; background: var(--fe-surface); }
+.fe-tree-rows .fe-list-head .fe-list-cell { padding-left: 9px; }
+.fe-tree-rows .fe-list-value { min-width: 0; width: 100%; }
+.fe-tree-fold { width: 70px; text-align: center; }
+
 /* Список выбора */
 .fe-list-bar { display: flex; gap: 6px; margin-bottom: 10px; }
 .fe-list-bar .fe-list-fill { margin-left: auto; }

@@ -26,8 +26,8 @@ EDT_FORM = "{http://g5.1c.ru/v8/dt/form}Form"
 DESIGNER_FORM = "{http://v8.1c.ru/8.3/xcf/logform}Form"
 
 # Виды, которые модель рисует заглушкой - из схемы, чтобы не разойтись с ней
-# Поле картинки - свой вид схемы со свойствами, для импорта - как прочие поля-заглушки
-STUBS = set(json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))["$defs"]["StubField"]["properties"]["type"]["enum"]) | {"PictureField"}
+# У картинки и HTML-документа свои виды схемы с примером значения, импорт читает их как поля-заглушки.
+STUBS = set(json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))["$defs"]["StubField"]["properties"]["type"]["enum"]) | {"PictureField", "HTMLDocumentField"}
 FIELDS = {"InputField", "CheckBoxField", "RadioButtonField", "LabelField", "Table"} | STUBS
 # Виды без своих свойств, которые рендерер рисует пустым полем своего вида, а не заглушкой
 DRAWN = {"SpreadsheetDocumentField", "TextDocumentField", "PictureField"}

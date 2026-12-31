@@ -600,6 +600,39 @@ body:not(.fm-layout-pass):not(.fm-pages-pass) .fm-page:not(.fm-current) { displa
 .fm-td.fm-current-row { background: var(--current-row); }
 .fm-td > span > svg { width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
 .fm-td.fm-tree-child > span { padding-left: 46px; }
+.fm-td[data-level]:not(.fm-fixed-col) { position: relative; }
+.fm-table-view.fm-tree-scroll { overflow-y: auto; scrollbar-width: thin; }
+.fm-table-view.fm-tree-scroll::-webkit-scrollbar { display: block; width: 7px; height: 0; }
+.fm-table-view.fm-tree-scroll::-webkit-scrollbar-thumb { background: #aaa; border-radius: 4px; }
+.fm-tree-picture {
+  position: absolute;
+  left: calc(var(--tree-inset) + 8px);
+  top: calc((var(--table-row) - 16px) / 2);
+  display: flex;
+  width: 16px;
+  height: 16px;
+}
+.fm-tree-picture > svg { width: 16px; height: 16px; }
+.fm-tree-toggle {
+  position: absolute;
+  left: calc(var(--tree-inset) - 10px);
+  top: calc((var(--table-row) - 12px) / 2);
+  width: 12px;
+  height: 12px;
+  border: 1px solid #999;
+  border-radius: 50%;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+.fm-tree-toggle::before, .fm-tree-toggle[aria-expanded="false"]::after {
+  content: "";
+  position: absolute;
+  inset: 4.5px 2px;
+  background: #666;
+}
+.fm-tree-toggle[aria-expanded="false"]::after { inset: 2px 4.5px; }
+.fm-tree-toggle:hover { border-color: #444; }
 /* «Автовысота ячейки»: длинное значение переносится по словам, строка таблицы выше */
 .fm-td > span.fm-td-wrap, .fm-td-line > span.fm-td-wrap {
   white-space: normal;
@@ -635,6 +668,9 @@ body:not(.fm-layout-pass):not(.fm-pages-pass) .fm-page:not(.fm-current) { displa
   text-align: center;
   min-width: 0;
 }
+.fm-stub.fm-html { position: relative; border-style: solid; background: white; }
+.fm-html-frame { width: 100%; height: 100%; border: 0; background: white; }
+.fm-html > .fm-html-frame { position: absolute; inset: 0; }
 .fm-picture svg, .fm-stub svg { width: 22px; height: 22px; }
 /* Картинка без размера - значок своего размера, без рамки заглушки */
 .fm-picture.fm-picture-icon { width: 24px; height: 24px; border: none; background: none; flex: none; }

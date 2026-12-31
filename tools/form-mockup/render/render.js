@@ -1371,6 +1371,39 @@
     element.appendChild(h("div", "fm-sheet-cells"));
   }
 
+  // Разбираем внутри инертного template. В srcdoc попадает только статическая разметка:
+  // без переходов, meta refresh, вложенных документов и атрибутов загрузки ресурсов.
+  var HTML_TAGS = new Set(("div span p br hr h1 h2 h3 h4 h5 h6 b i u s strong em small sub sup mark a " +
+    "ul ol li dl dt dd pre code kbd blockquote article section header footer main aside time " +
+    "table caption thead tbody tfoot tr th td colgroup col style").split(" "));
+  var HTML_ATTRS = new Set("class id style title lang dir colspan rowspan align width height".split(" "));
+
+  function htmlDocument(source) {
+    var template = document.createElement("template");
+    template.innerHTML = source;
+    template.content.querySelectorAll("*").forEach(function (tag) {
+      if (tag.namespaceURI !== "http://www.w3.org/1999/xhtml" || !HTML_TAGS.has(tag.localName)) {
+        tag.remove();
+        return;
+      }
+      Array.from(tag.attributes).forEach(function (attr) {
+        if (!HTML_ATTRS.has(attr.name)) tag.removeAttribute(attr.name);
+      });
+    });
+    // CSP до содержимого блокирует в том числе загрузки из CSS. У фрейма нет разрешений sandbox.
+    return '<!doctype html><meta http-equiv="Content-Security-Policy" ' +
+      'content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">' +
+      '<style>body{font:13px/1.45 Arial,sans-serif;overflow-wrap:anywhere}</style><body>' + template.innerHTML;
+  }
+
+  function htmlFrame(source) {
+    var frame = h("iframe", "fm-html-frame");
+    frame.title = "Содержимое HTML-документа";
+    frame.setAttribute("sandbox", "");
+    frame.srcdoc = htmlDocument(source);
+    return frame;
+  }
+
   function renderStub(node) {
     var element = h("div", "fm-stub");
     if (node.type === "SpreadsheetDocumentField") {
@@ -1386,6 +1419,9 @@
       var shown = node.valuesPicture ? valuesPictureNode(node.valuesPicture, node.sample)
         : node.sample ? pictureNode(String(node.sample)) : null;
       if (shown) element.appendChild(shown);
+    } else if (node.type === "HTMLDocumentField" && typeof node.sample === "string" && node.sample.trim()) {
+      element.classList.add("fm-html");
+      element.appendChild(htmlFrame(node.sample));
     } else if (node.type === "TextDocumentField") {
       // Пустой текстовый документ: белое поле с полосой слева (снимки «Наборы», «Запросы», «События»)
       element.classList.add("fm-textdoc");
@@ -2281,6 +2317,18 @@
     return leaf.type === "CheckBoxField" || leaf.type === "PictureField";
   }
 
+  // Уровень хранится в строке, кнопка появляется только перед родителем.
+  // Состояние просмотра и ссылки на ячейки принадлежат конкретному экземпляру таблицы.
+  function treeSample(sample) {
+    return sample.map(function (entry, i) {
+      var legacy = Array.isArray(entry);
+      var level = legacy ? (i ? 1 : 0) : entry.level;
+      var next = sample[i + 1];
+      return { values: legacy ? entry : entry.values, level: level, picture: entry.picture, collapsed: !!entry.collapsed,
+        branch: !!next && (legacy ? i === 0 : next.level > level) };
+    });
+  }
+
   function renderTable(node, ctx) {
     var wrap = h("div", "fm-table");
     if (node.horizontalStretch !== false) wrap.classList.add("fm-stretch");
@@ -2447,6 +2495,9 @@
 
     var sample = Array.isArray(node.sample) ? node.sample : [];
     var tree = node.representation === "Tree";
+    var treeRows = tree && !dcs && sample.length && sample[0] && !Array.isArray(sample[0])
+      ? treeSample(sample) : null;
+    var treePictures = treeRows && treeRows.some(function (row) { return row.picture; });
     var dcsTreeRows = layout.autoDcs && tree ? sample.map(function (values) {
       var raw = Array.isArray(values) && values[treeCol] != null ? String(values[treeCol]) : "";
       var lead = (/^\s*/.exec(raw) || [""])[0].length;
@@ -2467,6 +2518,11 @@
     // иначе значения правее съезжают на колонку (обкатка 06.11.2026)
     var marks = mode === "diff" ? diffMarks() : {};
     sample.forEach(function (values, r) {
+      var treeRow = treeRows && treeRows[r];
+      if (treeRow) {
+        values = treeRow.values;
+        treeRow.cells = [];
+      }
       values = Array.isArray(values) ? values : [];
       var dcsRow = dcsTreeRows ? dcsTreeRows[r] : null;
       var spanGroup = !!(dcsRow && dcsRow.group && columns.length > treeCol + 1);
@@ -2486,21 +2542,22 @@
         if (column.mode === "incell") {
           // Картинка и флажок в ячейке - собой, текст соседних колонок подряд через запятую (обкатка: пиктограмма
           // вида перед именем)
-          var texts = [];
-          var flush = function () {
-            var text = texts.filter(Boolean).join(", ");
-            if (text) cell.appendChild(h("span", "", text));
-            texts = [];
-          };
+          var textBox = null;
           parts.forEach(function (part) {
-            if (!pictureLeaf(part.leaf)) {
-              texts.push(cellText(part.leaf, part.value));
+            var leaf = part.leaf;
+            if (pictureLeaf(leaf)) {
+              textBox = null;
+              cell.appendChild(cellValue(leaf, part.value));
               return;
             }
-            flush();
-            cell.appendChild(cellValue(part.leaf, part.value));
+            var text = cellText(leaf, part.value);
+            if (!text) return;
+            if (!textBox) textBox = cell.appendChild(h("span", ""));
+            else textBox.appendChild(document.createTextNode(", "));
+            // Ссылкой бывает только часть общей ячейки, например имя набора рядом с обычным текстом.
+            textBox.appendChild(leaf.hyperlink || leaf.cellHyperlink
+              ? cellValue(leaf, part.value) : document.createTextNode(text));
           });
-          flush();
           if (parts.length > 1 && parts.some(function (part) { return pictureLeaf(part.leaf); })) cell.classList.add("fm-td-incell");
         } else if (splitLines(column)) {
           var next = 0;
@@ -2516,9 +2573,38 @@
         } else {
           parts.forEach(function (part) { cell.appendChild(cellValue(part.leaf, part.value)); });
         }
-        // Дерево: в авто-СКД уровни и группы по sample (группа в Filter - одной цельной строкой без колонок справа),
-        // в обычном дереве - первая строка раскрытый родитель, остальные - его подчиненные
-        if (index === treeCol && tree && cell.firstChild) {
+        if (treeRow) treeRow.cells.push(cell);
+        if (index === treeCol && tree && treeRow) {
+          cell.dataset.level = treeRow.level;
+          // На одном уровне подписи выровнены и у строк без картинки.
+          var inset = 18 * (treeRow.level + 1);
+          cell.style.setProperty("--tree-inset", px(inset));
+          cell.style.paddingLeft = px(inset + (treePictures ? 22 : 0));
+          if (treeRow.picture) {
+            var picture = h("div", "fm-tree-picture");
+            picture.appendChild(pictureOrStub(treeRow.picture));
+            cell.appendChild(picture);
+          }
+          if (treeRow.branch) {
+            var toggle = h("button", "fm-tree-toggle");
+            toggle.type = "button";
+            toggle.dataset.row = r;
+            toggle.addEventListener("click", function (event) {
+              event.stopPropagation();
+              // Раскрытие длинной ветки не должно вытолкнуть соседние панели за границы формы.
+              if (!view.style.height) {
+                view.style.height = px(view.offsetHeight);
+                view.classList.add("fm-tree-scroll");
+              }
+              treeRow.collapsed = !treeRow.collapsed;
+              showTreeRows();
+              publish();
+            });
+            treeRow.toggle = toggle;
+            cell.appendChild(toggle);
+          }
+        } else if (index === treeCol && tree && cell.firstChild) {
+          // Авто-СКД и старые примеры без уровней сохраняют свою раскладку.
           if (dcsRow) {
             if (dcsRow.group) cell.firstChild.insertBefore(icon("expanded"), cell.firstChild.firstChild);
             if (dcsRow.level > 0) {
@@ -2547,7 +2633,7 @@
     });
     // Свободное место таблицы - без линий сетки, как в 1С
     var emptyRows = Math.max(0, (node.heightInTableRows || (sample.length ? 0 : 5)) - sample.length);
-    if (emptyRows) {
+    if (emptyRows || treeRows) {
       var filler = h("div", "fm-table-empty");
       filler.style.gridColumn = "1 / " + (columns.length + 1);
       filler.style.gridRow = String(row);
@@ -2555,6 +2641,29 @@
       grid.appendChild(filler);
       row++;
     }
+
+    // Скрываем все колонки строки. Нулевая высота пустых дорожек grid сохраняет
+    // шапку и подвал, а чередование фона зависит только от видимых строк.
+    function showTreeRows() {
+      var hiddenBelow = Infinity;
+      var count = 0;
+      treeRows.forEach(function (item) {
+        var visible = item.level <= hiddenBelow;
+        item.cells.forEach(function (cell) {
+          cell.style.display = visible ? "" : "none";
+          cell.classList.toggle("fm-even-row", count % 2 === 1);
+        });
+        if (!visible) return;
+        count++;
+        hiddenBelow = item.branch && item.collapsed ? item.level : Infinity;
+        if (item.toggle) {
+          item.toggle.setAttribute("aria-expanded", String(!item.collapsed));
+          item.toggle.title = item.collapsed ? "Развернуть" : "Свернуть";
+        }
+      });
+      filler.style.height = "calc(var(--table-row) * " + Math.max(0, (node.heightInTableRows || 0) - count) + ")";
+    }
+    if (treeRows) showTreeRows();
 
     if (node.footer) {
       columns.forEach(function (column, index) {
@@ -4092,6 +4201,8 @@
       var target = null;
       if (parts[0] === "tab") {
         target = document.querySelector('.fm-pages[data-name="' + parts[1] + '"] > .fm-tabs > .fm-tab[data-page="' + parts[2] + '"]');
+      } else if (parts[0] === "branch") {
+        target = document.querySelector('.fm-table[data-name="' + parts[1] + '"] .fm-tree-toggle[data-row="' + parts[2] + '"]');
       } else if (parts[0] === "toggle") {
         target = document.querySelector('.fm-group[data-name="' + parts[1] + '"] > .fm-group-title');
       } else if (parts[0] === "more") {
@@ -4120,6 +4231,8 @@
   var api = null;
   if (EDITOR) {
     api = window.FMRender = {
+      htmlFrame: htmlFrame,
+      htmlDocument: htmlDocument,
       // `pictures` - стандартные картинки, которых нет в модели (сервер добирает их, как `render`). `diff` - правки
       // против «было»: `{changes, tree}` - режим «Правки» по объединенному дереву; без `tree` (сервер еще не
       // пересчитал после правки) - форма модели с отметками по именам; `null` - без правок
@@ -4189,6 +4302,7 @@
       typeOf: typeOf,
       isCollection: isCollection,
       dcsKind: function (table, model) { return dcsKind(table, model || MODEL); },
+      treeSample: treeSample,
       pathTools: pathTools,
       pathTitle: pathTitle,
       // Стандартные команды таблицы, как их знает рендерер (меню «Еще» таблицы или списка): окно исключенных

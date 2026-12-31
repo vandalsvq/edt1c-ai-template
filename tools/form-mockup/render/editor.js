@@ -5,7 +5,7 @@
    Действия сценариев теста - в адресе: #do=tree:Имя;click:Имя;key:ArrowDown;set:свойство=значение;
    reset:свойство;spin:свойство=up|down;save;check;wait:мс;hidden:on;names:on;reread;keep; окна выбора -
    choose:свойство;pick:путь;command:Имя=true|false;tab:закладка;color:значение;rgb:RRGGBB;
-   fmt:КЛЮЧ=значение;fmtoff:КЛЮЧ;sample:значение;list:add=текст|delete|up|down|fill;row:N;find:текст;picture:Имя;ok;cancel;
+   fmt:КЛЮЧ=значение;fmtoff:КЛЮЧ;sample:значение;list:add=текст|child=текст|delete|up|down|indent|outdent|fill;row:N;foldrow;find:текст;picture:Имя;ok;cancel;
    composite:on;section:группа;dlg-set|panel-set:селектор=значение; левая колонка - left:items|attributes|commands;attr-pick:путь;
    attr-add[:column];attr-delete;cmd-pick:Имя;cmd-add;cmd-delete;usage:ключ строки;left-width:px; правка структуры - palette;
    add:Вид;delete;move:up|down;alt:ArrowUp;drag:Источник>Цель@before|after|inside;undo;redo;hotkey:[Shift+]KeyZ -
@@ -880,6 +880,10 @@
   // Поле с кнопками внутри своей рамки, как у поля 1С: «+/-» у целого числа, «по умолчанию» у заданного. У булева
   // кнопки нет: флажок, возвращенный к умолчанию, сам убирает свойство из модели, у списка «Да / Нет» это пустое
   function boxed(item, kind, prop, spec) {
+    if (spec.input === "rows" && !item.multi && item.node.representation === "Tree" && !dcsKind(item.node, model)) {
+      spec = { input: "treeRows" };
+    }
+    if (kind === "HTMLDocumentField" && prop === "sample") spec = { input: "html" };
     var field = control(item, kind, prop, spec);
     if (isReadOnly(item) || (item.multi && !multiEditable(prop, spec))) return field;
     var input = field.classList.contains("fe-input") ? field : field.querySelector(".fe-input");
@@ -1000,6 +1004,14 @@
       case "enum": field = enumField(item, prop, spec, value, set, fallback); break;
       case "boolean": field = fallback === undefined ? triField(item, prop, value, set) : checkField(item, prop, value, set, fallback); break;
       case "integer": field = numberField(item, prop, spec, value, fallback); break;
+      case "html":
+        field = mark(button(value ? "Изменить HTML" : "Задать HTML",
+          function () { openHtml(item, prop); }, "fe-html-sample"), prop);
+        break;
+      case "treeRows":
+        field = mark(button(value && value.length ? "Строки дерева (" + value.length + ")" : "Задать строки дерева",
+          function () { openTreeRows(item, prop); }, "fe-tree-sample"), prop);
+        break;
       case "list": case "rows": field = linesField(item, prop, spec, value); break;
       case "choices": field = choicesField(item, prop, value); break;
       case "font": field = fontField(item, prop, spec, value); break;
@@ -1102,17 +1114,19 @@
 
   // Смена вида поля, как в конфигураторе (владелец 04.11.2026): остаются свойства самого элемента (`element`
   // property-groups.json - в EDT вне extInfo), если они есть у нового вида; свойства вида (ширина, высота, растягивание,
-  // максимумы, рамка, кнопки...) сбрасываются; пример у флажка другого смысла (булево) - уходит при переходе через
-  // флажок; поле ввода берет тип и квалификаторы из реквизита
+  // максимумы, рамка, кнопки...) сбрасываются; примеры флажка и HTML-документа при смене вида
+  // сбрасываются; поле ввода берет тип и квалификаторы из реквизита
   var ELEMENT_PROPS = GROUPS.element || [];
 
   function changeKind(node, kind) {
     var keep = KINDS[kind] || KINDS.Unknown;
-    var acrossCheckBox = (node.type === "CheckBoxField") !== (kind === "CheckBoxField");
+    var resetSample = [node.type, kind].some(function (type) {
+      return type === "CheckBoxField" || type === "HTMLDocumentField";
+    });
     Object.keys(node).forEach(function (prop) {
       if (prop === "type" || prop === "name") return;
       var derived = DERIVED.indexOf(prop) >= 0;
-      var stays = has(keep, prop) && ELEMENT_PROPS.indexOf(prop) >= 0 && !(acrossCheckBox && prop === "sample");
+      var stays = has(keep, prop) && ELEMENT_PROPS.indexOf(prop) >= 0 && !(resetSample && prop === "sample");
       if (derived ? kind !== "InputField" : !stays) delete node[prop];
     });
     node.type = kind;
@@ -1265,8 +1279,7 @@
       return list.map(function (line) {
         return line.split("|").map(function (cell) {
           cell = cell.trim();
-          if (cell === "true" || cell === "false") return cell === "true";
-          return NUMBER.test(cell) ? Number(cell) : cell;
+          return sampleCell(cell);
         });
       });
     }, "lines");
@@ -1474,6 +1487,8 @@
 
   // Окно выбора свойства: по имени свойства, цвет - по виду поля схемы
   function chooserOf(prop, spec) {
+    if (spec && spec.input === "html") return { open: openHtml, title: "Содержимое HTML-документа" };
+    if (spec && spec.input === "treeRows") return { open: openTreeRows, title: "Изменить строки дерева" };
     if (spec && spec.input === "color") return { open: openColorChooser, title: "Выбрать цвет" };
     return CHOOSERS[prop] || null;
   }
@@ -1669,6 +1684,17 @@
     renderDialog();
   }
 
+  function leaveDialog() {
+    if (dialog && dialog.treeRows) {
+      dialog = dialog.treeRows;
+      renderDialog();
+      var list = ui.dialogBox.querySelector(".fe-tree-rows");
+      list.scrollTop = dialog.scrollTop;
+      list.scrollLeft = dialog.scrollLeft;
+      list.querySelector(".fe-pick-chosen .fe-tree-choose").focus();
+    } else closeDialog();
+  }
+
   function closeDialog() {
     dialog = null;
     if (ui.dialog) ui.dialog.hidden = true;
@@ -1679,15 +1705,15 @@
     return item;
   }
 
-  var DIALOG_TITLES = { path: "Путь к данным", commands: "Состав команд", command: "Выбор команды", color: "Выбор цвета",
+  var DIALOG_TITLES = { html: "Содержимое HTML-документа", treeRows: "Строки дерева", path: "Путь к данным", commands: "Состав команд", command: "Выбор команды", color: "Выбор цвета",
     format: "Конструктор форматной строки", list: "Список выбора", picture: "Выбор картинки", type: "Выбор типа",
     columns: "Колонки таблицы", font: "Шрифт", "delete": "Удаление", autofill: "Стандартные команды" };
-  var DIALOG_BODIES = { path: renderPathTree, commands: renderCommands, command: renderCommandList, color: renderColors,
+  var DIALOG_BODIES = { html: renderHtmlEditor, treeRows: renderTreeRows, path: renderPathTree, commands: renderCommands, command: renderCommandList, color: renderColors,
     format: renderFormat, list: renderList, picture: renderPictures, type: renderTypes, columns: renderColumnsOffer,
     font: renderFont, "delete": renderDeleteConfirm, autofill: renderAutofillOffer };
-  var DIALOG_WIDE = { color: true, format: true, picture: true, type: true };
+  var DIALOG_WIDE = { html: true, treeRows: true, color: true, format: true, picture: true, type: true };
   // Кнопки окна, где «Выбрать / Отмена» не подходят
-  var DIALOG_ACTIONS = { columns: ["Заполнить колонками", "Оставить пустой"], "delete": ["Удалить", "Отмена"],
+  var DIALOG_ACTIONS = { html: ["Применить", "Отмена"], treeRows: ["Применить", "Отмена"], columns: ["Заполнить колонками", "Оставить пустой"], "delete": ["Удалить", "Отмена"],
     autofill: ["Заполнить", "Не нужно"] };
 
   function renderDialog() {
@@ -1698,9 +1724,14 @@
     var title = DIALOG_TITLES[dialog.kind];
     var head = h("div", "fe-dialog-head");
     head.appendChild(h("span", "fe-dialog-title", title));
-    head.appendChild(h("span", "fe-dialog-sub", (dialog.item.node.name || "Форма") +
-      (dialog.prop ? " · " + propTitle(dialog.prop) : "")));
-    var close = button("×", closeDialog, "fe-dialog-close");
+    var context = dialog.item.node.name || "Форма";
+    if (dialog.treeRows) {
+      var index = dialog.treeRows.chosen;
+      var label = dialog.treeRows.rows[index].values[0];
+      context += " · Строка " + (index + 1) + (label ? " · " + label : "");
+    } else if (dialog.prop) context += " · " + propTitle(dialog.prop);
+    head.appendChild(h("span", "fe-dialog-sub", context));
+    var close = button("×", leaveDialog, "fe-dialog-close");
     close.title = "Закрыть (Esc)";
     head.appendChild(close);
     box.appendChild(head);
@@ -1711,7 +1742,7 @@
     var actions = h("div", "fe-dialog-actions");
     var texts = DIALOG_ACTIONS[dialog.kind] || ["Выбрать", "Отмена"];
     actions.appendChild(dialogButton(texts[0], confirmDialog, "fe-dialog-ok"));
-    actions.appendChild(dialogButton(texts[1], closeDialog, "fe-dialog-cancel"));
+    actions.appendChild(dialogButton(texts[1], leaveDialog, "fe-dialog-cancel"));
     foot.appendChild(actions);
     box.appendChild(foot);
     var chosen = body.querySelector(".fe-color-row.fe-pick-chosen, .fe-picture-tile.fe-pick-chosen, .fe-command-list .fe-pick-chosen");
@@ -1854,6 +1885,30 @@
     Object.keys(tail).forEach(function (key) { model[key] = tail[key]; });
   }
 
+  function openHtml(item, prop) {
+    dialog = { kind: "html", item: item, prop: prop };
+    renderDialog();
+  }
+
+  function renderHtmlEditor(body) {
+    body.appendChild(h("div", "fe-dialog-note", "Вставьте HTML или текст. Скрипты, переходы и загрузка внешних ресурсов отключены."));
+    var pane = h("div", "fe-html-editor");
+    var source = h("textarea", "fe-html-source");
+    source.setAttribute("aria-label", "Исходный HTML");
+    source.spellcheck = false;
+    source.placeholder = "<p>Текст сообщения</p>";
+    source.value = dialog.item.node.sample || "";
+    var preview = R.htmlFrame(source.value);
+    source.addEventListener("input", function () {
+      preview.srcdoc = R.htmlDocument(source.value);
+    });
+    pane.appendChild(source);
+    pane.appendChild(preview);
+    body.appendChild(pane);
+    source.setSelectionRange(0, 0);
+    source.focus();
+  }
+
   function confirmDialog() {
     var current = dialog;
     if (current.kind === "type") {
@@ -1871,6 +1926,23 @@
       describeTypes(current.chosen).then(function () {
         apply(current.item, current.prop, current.chosen.length === 1 ? current.chosen[0] : current.chosen.slice());
       });
+      return;
+    }
+    if (current.kind === "html") {
+      var source = ui.dialogBox.querySelector(".fe-html-source").value;
+      closeDialog();
+      apply(current.item, current.prop, source.trim() ? source : undefined);
+      return;
+    }
+    if (current.kind === "treeRows") {
+      closeDialog();
+      if (current.edited) {
+        // До применения строки и выбранные картинки остаются в черновике.
+        current.rows.forEach(function (row) {
+          if (current.newPictures.has(row.picture)) addPicture(row.picture);
+        });
+        apply(current.item, current.prop, current.rows.length ? current.rows : undefined);
+      }
       return;
     }
     if (current.kind === "columns") {
@@ -1897,6 +1969,17 @@
     }
     if (/^(color|format|list|picture|command)$/.test(current.kind)) {
       var value = current.kind === "format" ? formatText() : current.kind === "list" ? listValue() : current.value;
+      if (current.treeRows) {
+        var tree = current.treeRows;
+        var row = tree.rows[tree.chosen];
+        if (value && value !== row.picture) {
+          row.picture = value;
+          tree.newPictures.add(value);
+          tree.edited = true;
+        }
+        leaveDialog();
+        return;
+      }
       if (current.kind === "picture" && value) addPicture(value);
       closeDialog();
       apply(current.item, current.prop, value || undefined);
@@ -1937,11 +2020,15 @@
     return (configStyles || []).filter(function (row) { return row.name === name; })[0] || null;
   }
 
-  // Стандартная картинка из библиотеки, которой нет в `pictures`, - туда, как делает импорт
+  function libraryPicture(name) {
+    return (stdLibrary || []).concat(configLibrary || []).find(function (entry) { return entry.name === name; });
+  }
+
+  // Выбранную картинку сохраняем в pictures модели, как при импорте.
   function addPicture(name) {
     var own = model.pictures && typeof model.pictures === "object" ? model.pictures : {};
     if (has(own, name)) return;
-    var found = (stdLibrary || []).concat(configLibrary || []).filter(function (entry) { return entry.name === name; })[0];
+    var found = libraryPicture(name);
     if (found) rootDict("pictures")[name] = found.uri;
   }
 
@@ -2312,6 +2399,198 @@
       ":" + two(date.getMinutes()) + ":" + two(date.getSeconds());
   }
 
+  function sampleCell(cell) {
+    if (cell === "true" || cell === "false") return cell === "true";
+    return NUMBER.test(cell) && Number.isFinite(Number(cell)) ? Number(cell) : cell;
+  }
+
+  // Копия до «Применить»: открытие старого примера и отмена не меняют формат файла.
+  function openTreeRows(item, prop) {
+    var rows = R.treeSample(item.node[prop] || []).map(function (row) {
+      var draft = { level: row.level, values: row.values.slice() };
+      if (row.picture) draft.picture = row.picture;
+      if (row.collapsed) draft.collapsed = true;
+      return draft;
+    });
+    var titles = [];
+    (function collect(columns) {
+      (columns || []).forEach(function (column) {
+        if (column.type === "ColumnGroup") collect(column.items);
+        else titles.push(R.titleOf(column, model) || column.name);
+      });
+    })(item.node.items);
+    var count = rows.reduce(function (n, row) { return Math.max(n, row.values.length); }, 1);
+    while (titles.length < count) titles.push("Колонка " + (titles.length + 1));
+    dialog = { kind: "treeRows", item: item, prop: prop, rows: rows, titles: titles,
+      newPictures: new Set(), chosen: rows.length ? 0 : -1 };
+    renderDialog();
+  }
+
+  // Границы ветки в прямом обходе. При подъёме выносим ветку за всех детей
+  // родителя, чтобы следующие соседи не стали её подчинёнными.
+  function branchEnd(rows, at) {
+    var end = at + 1;
+    while (end < rows.length && rows[end].level > rows[at].level) end++;
+    return end;
+  }
+
+  function treeCommands(rows, at) {
+    if (at < 0) return { add: 0 };
+    var level = rows[at].level;
+    var end = branchEnd(rows, at);
+    var prev = at - 1;
+    while (prev >= 0 && rows[prev].level > level) prev--;
+    var moves = { add: end, child: end, "delete": at };
+    if (prev >= 0 && rows[prev].level === level) {
+      moves.up = prev;
+      moves.indent = at;
+    }
+    if (end < rows.length && rows[end].level === level) moves.down = branchEnd(rows, end) - (end - at);
+    if (level) {
+      var after = end;
+      while (after < rows.length && rows[after].level >= level) after++;
+      moves.outdent = after - (end - at);
+    }
+    return moves;
+  }
+
+  function moveTreeRow(name) {
+    var rows = dialog.rows;
+    var at = dialog.chosen;
+    var target = treeCommands(rows, at)[name];
+    if (target === undefined) return;
+    if (name === "add" || name === "child") {
+      var level = at < 0 ? 0 : rows[at].level;
+      rows.splice(target, 0, { level: level + (name === "child" ? 1 : 0), values: [""] });
+    } else {
+      var branch = rows.splice(at, branchEnd(rows, at) - at);
+      if (name !== "delete") {
+        var offset = name === "indent" ? 1 : name === "outdent" ? -1 : 0;
+        branch.forEach(function (row) { row.level += offset; });
+        rows.splice.apply(rows, [target, 0].concat(branch));
+      }
+    }
+    rows.forEach(function (row, i) {
+      if (!rows[i + 1] || rows[i + 1].level <= row.level) delete row.collapsed;
+    });
+    dialog.edited = true;
+    dialog.chosen = Math.min(target, rows.length - 1);
+    renderDialog();
+    var focus = ui.dialogBox.querySelector(".fe-pick-chosen .fe-list-value");
+    if (focus) focus.focus();
+  }
+
+  function treePictureCell(row, index, list, select) {
+    var cell = h("span", "fe-tree-picture");
+    var choose = button("", function (event) {
+      event.stopPropagation();
+      select(index);
+      dialog.scrollTop = list.scrollTop;
+      dialog.scrollLeft = list.scrollLeft;
+      openPictureChooser(dialog.item, "picture", dialog);
+    }, "fe-tree-choose");
+    choose.title = "Выбрать картинку строки " + (index + 1) + (row.picture ? " - " + row.picture : "");
+    choose.setAttribute("aria-label", choose.title);
+    cell.appendChild(choose);
+    if (!row.picture) {
+      choose.textContent = "…";
+      return cell;
+    }
+    var uri = (model.pictures || {})[row.picture] || pictures[row.picture] || (libraryPicture(row.picture) || {}).uri;
+    if (uri) {
+      var image = h("img");
+      image.src = uri;
+      image.alt = row.picture;
+      choose.appendChild(image);
+    } else choose.textContent = "?";
+    var clear = button("×", function (event) {
+      event.stopPropagation();
+      select(index);
+      delete row.picture;
+      dialog.edited = true;
+      var empty = treePictureCell(row, index, list, select);
+      cell.replaceWith(empty);
+      empty.firstChild.focus();
+    }, "fe-tree-clear");
+    clear.title = "Убрать картинку строки " + (index + 1);
+    clear.setAttribute("aria-label", clear.title);
+    cell.appendChild(clear);
+    return cell;
+  }
+
+  function renderTreeRows(body) {
+    var rows = dialog.rows;
+    var bar = h("div", "fe-list-bar fe-tree-bar");
+    var list = h("div", "fe-pick fe-list fe-tree-rows");
+    function select(index) {
+      dialog.chosen = index;
+      var moves = treeCommands(rows, index);
+      bar.querySelectorAll("button").forEach(function (btn) { btn.disabled = !has(moves, btn.dataset.command); });
+      list.querySelectorAll(".fe-list-row:not(.fe-list-head)").forEach(function (line, i) {
+        line.classList.toggle("fe-pick-chosen", i === index);
+      });
+    }
+    [["add", "Добавить"], ["child", "Дочерняя строка"], ["indent", "Подчинить"], ["outdent", "На уровень выше"],
+      ["up", "Вверх"], ["down", "Вниз"], ["delete", "Удалить"]].forEach(function (pair) {
+      var run = function () { moveTreeRow(pair[0]); };
+      var btn = /^(up|down)$/.test(pair[0]) ? toolButton(pair[0], "", pair[1], run, "fe-dialog-button")
+        : dialogButton(pair[1], run);
+      btn.dataset.command = pair[0];
+      bar.appendChild(btn);
+    });
+    body.appendChild(bar);
+    body.appendChild(h("div", "fe-dialog-note", "Перемещение и удаление действуют на всю ветку. «Свернуть» задаёт вид при открытии."));
+    var head = h("div", "fe-list-row fe-list-head");
+    head.appendChild(h("span", "fe-list-number", "№"));
+    head.appendChild(h("span", "fe-tree-picture", "Картинка"));
+    dialog.titles.forEach(function (title) { head.appendChild(h("span", "fe-list-cell", title)); });
+    head.appendChild(h("span", "fe-tree-fold", "Свернуть"));
+    list.appendChild(head);
+    if (!rows.length) list.appendChild(h("div", "fe-pick-empty", "Дерево пустое. Нажмите «Добавить»."));
+    var depth = rows.reduce(function (n, row) { return Math.max(n, row.level); }, 0);
+    list.style.setProperty("--first-cell", (200 + 18 * depth) + "px");
+    rows.forEach(function (row, i) {
+      var line = h("div", "fe-list-row");
+      line.appendChild(h("span", "fe-list-number", String(i + 1)));
+      line.addEventListener("click", function () { select(i); });
+      line.appendChild(treePictureCell(row, i, list, select));
+      dialog.titles.forEach(function (title, j) {
+        var cell = h("span", "fe-list-cell");
+        var field = h("input", "fe-list-value");
+        field.dataset.index = i;
+        field.dataset.column = j ? String(j) : "value";
+        field.setAttribute("aria-label", title + ", строка " + (i + 1));
+        field.value = j < row.values.length ? row.values[j] : "";
+        if (!j) cell.style.paddingLeft = (18 * row.level) + "px";
+        field.addEventListener("focus", function () { select(i); });
+        field.addEventListener("input", function () {
+          while (row.values.length <= j) row.values.push("");
+          row.values[j] = sampleCell(field.value);
+          dialog.edited = true;
+        });
+        cell.appendChild(field);
+        line.appendChild(cell);
+      });
+      var fold = h("span", "fe-tree-fold");
+      if (rows[i + 1] && rows[i + 1].level > row.level) {
+        var check = h("input");
+        check.type = "checkbox";
+        check.checked = !!row.collapsed;
+        check.setAttribute("aria-label", "Свернуть строку " + (i + 1));
+        check.addEventListener("change", function () {
+          if (check.checked) row.collapsed = true;
+          else delete row.collapsed;
+          dialog.edited = true;
+        });
+        fold.appendChild(check);
+      }
+      line.appendChild(fold);
+      list.appendChild(line);
+    });
+    body.appendChild(list);
+    select(dialog.chosen);
+  }
+
   // Список выбора: две колонки, как в конфигураторе - значение и представление (в модели пункт - строка-значение или
   // `{value, presentation}`); без представления пользователь видит значение. Добавление, удаление, перемещение;
   // «Заполнить» - значениями перечисления поля (`enumValues`), как кнопка конфигуратора
@@ -2607,8 +2886,9 @@
       .catch(function () { return []; });
   }
 
-  function openPictureChooser(item, prop) {
-    dialog = { kind: "picture", item: item, prop: prop, value: isSet(item, prop) ? String(item.node[prop]) : "",
+  function openPictureChooser(item, prop, treeRows) {
+    var value = treeRows ? treeRows.rows[treeRows.chosen].picture || "" : isSet(item, prop) ? String(item.node[prop]) : "";
+    dialog = { kind: "picture", item: item, prop: prop, value: value, treeRows: treeRows,
       filter: "", loading: stdLibrary === null || configLibrary === null && !!ED.source };
     renderDialog();
     if (!dialog.loading) return;
@@ -3461,6 +3741,9 @@
     else if (prop === "name") rename(item, value);
     else if (value === undefined) delete node[prop];
     else setProp(node, prop, value);
+    if (prop === "representation" && kind === "Table" && current === "Tree" && Array.isArray(node.sample)) {
+      node.sample = node.sample.map(function (row) { return Array.isArray(row) ? row : row.values; });
+    }
     if (has(AUTO_MAX, prop) && node[prop] !== false) delete node[AUTO_MAX[prop]];
     if (item.kind === "Attribute" && prop === "valueType") trimQualifiers(node);
     if (item.kind === "Attribute" && ATTR_TYPE_PROPS[prop]) syncFields(node);
@@ -5521,7 +5804,7 @@
     ui.dialogBox.tabIndex = -1;
     ui.dialog.appendChild(ui.dialogBox);
     ui.dialog.addEventListener("keydown", function (event) {
-      if (event.key === "Escape") closeDialog();
+      if (event.key === "Escape") leaveDialog();
       else if (dialog && dialog.kind === "path" && !/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) pathKey(event);
     });
     document.body.appendChild(ui.dialog);
@@ -5714,13 +5997,17 @@
       var sampleInput = dialogControl(".fe-format-input", "поля примера");
       sampleInput.value = arg;
       sampleInput.dispatchEvent(new Event("change"));
+    } else if (verb === "foldrow") {
+      dialogControl(".fe-pick-chosen .fe-tree-fold input", "флажка сворачивания").click();
     } else if (verb === "list") {
       var pairList = arg.split("=");
       dialogControl('.fe-list-bar [data-command="' + pairList[0] + '"]', "команды " + pairList[0]).click();
       // `list:add=Значение` или `list:add=Значение|Представление`
-      if (pairList[0] === "add" && pairList.length > 1) {
-        var parts = arg.slice(4).split("|");
-        ["value", "presentation"].slice(0, parts.length).forEach(function (column, at) {
+      if ((pairList[0] === "add" || pairList[0] === "child") && pairList.length > 1) {
+        var parts = arg.slice(pairList[0].length + 1).split("|");
+        var fields = dialog.kind === "treeRows" ? dialog.titles.map(function (_, i) { return i ? String(i) : "value"; })
+          : ["value", "presentation"];
+        fields.slice(0, parts.length).forEach(function (column, at) {
           var added = dialogControl('.fe-list-value[data-index="' + dialog.chosen + '"][data-column="' + column + '"]',
             "новой строки");
           added.value = parts[at];

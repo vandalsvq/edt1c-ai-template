@@ -53,6 +53,49 @@ class CheckRulesTest(unittest.TestCase):
                 self.assertEqual({issue.code for issue in issues}, {code})
                 self.assertEqual(len(issues), count, [issue.message for issue in issues])
 
+    def test_html_sample(self):
+        field = {"type": "HTMLDocumentField", "name": "Лента"}
+        model = {"version": 1, "form": {"items": [field]}}
+        self.assertEqual(check(model, self.validator), [])
+        for value in ("", "<p>Пример</p>"):
+            field["sample"] = value
+            self.assertEqual(check(model, self.validator), [])
+        for value in (True, 123, ["HTML"], None):
+            field["sample"] = value
+            self.assertTrue(check(model, self.validator))
+        field.update(type="TextDocumentField", sample="Текст")
+        self.assertTrue(check(model, self.validator))
+
+    def test_tree_sample(self):
+        table = {"type": "Table", "name": "Узлы", "representation": "Tree",
+                 "items": [{"type": "LabelField", "name": "Текст"}]}
+        model = {"version": 1, "form": {"items": [table]}}
+
+        def issues(rows):
+            table["sample"] = rows
+            return check(model, self.validator)
+
+        root = {"level": 0, "values": ["А", False, 1]}
+        self.assertEqual(issues([["А"], ["Б"]]), [])
+        self.assertEqual(issues([dict(root, picture="StdPicture.Document"), dict(root, picture="CommonPicture.Макет")]), [])
+        deep = [dict(root, level=i) for i in range(100)] + [dict(root, level=1), root]
+        self.assertEqual(issues(deep), [])
+        for bad in ([dict(root, level=1)], [root, dict(root, level=2)], [root, ["Б"]], [["А"], root],
+                    [dict(root, collapsed=True)], [dict(root, values=[None])], [dict(root, values="А")],
+                    [{"level": 0}], [{"values": []}], [dict(root, wrong=True)],
+                    [dict(root, picture=False)], [dict(root, picture=" ")],
+                    *([dict(root, level=x)] for x in (-1, 0.5, False, "0"))):
+            with self.subTest(rows=bad):
+                found = issues(bad)
+                self.assertEqual({issue.code for issue in found}, {"schema"})
+                self.assertIn("sample", found[0].path)
+        table["representation"] = "List"
+        self.assertTrue(issues([root]))
+        self.assertEqual(issues([["А"], ["Б"]]), [])
+        table.update(representation="Tree", dataPath="Компоновщик.Settings.Filter", items=[])
+        self.assertTrue(issues([root]))
+        self.assertEqual(issues([[True, "  Группа"]]), [])
+
     def test_examples_are_clean(self):
         examples = sorted(EXAMPLES.glob("*.json"))
         self.assertTrue(examples)

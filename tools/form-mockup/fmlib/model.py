@@ -136,6 +136,32 @@ def check_names(form: dict, root: tuple) -> list:
     return issues
 
 
+def check_tree_rows(node: dict, path: tuple, attributes) -> list:
+    """Схема проверяет отдельную строку, здесь - применимость и соседние уровни."""
+    rows = node.get("sample")
+    if not isinstance(rows, list) or not any(isinstance(row, dict) for row in rows):
+        return []
+    if node.get("representation") != "Tree" or dcs_kind(node.get("dataPath"), attributes):
+        return [Issue("schema", path, "уровни строк допустимы только в обычном дереве")]
+    issues = []
+    previous = -1
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            return [Issue("schema", path + (index,), "в одном примере все строки должны быть с уровнем")]
+        level = row.get("level")
+        if type(level) is not int or level < 0:
+            continue  # уже отмечено схемой
+        if level > previous + 1:
+            message = "первая строка должна иметь уровень 0" if not index else "пропущен уровень дерева"
+            issues.append(Issue("schema", path + (index, "level"), message))
+        following = rows[index + 1] if index + 1 < len(rows) else None
+        child = following.get("level") if isinstance(following, dict) else None
+        if row.get("collapsed") is True and not (type(child) is int and child > level):
+            issues.append(Issue("schema", path + (index, "collapsed"), "у листа нет подчинённых строк"))
+        previous = level
+    return issues
+
+
 def check_containers(form: dict, root: tuple, attributes=None) -> list:
     issues = []
     for node, path, _ in walk(form, root):
@@ -145,6 +171,8 @@ def check_containers(form: dict, root: tuple, attributes=None) -> list:
             issues.append(Issue("empty-container", path, EMPTY_MESSAGES[kind]))
         if kind == "Pages" and len(items) == 1:
             issues.append(Issue("single-page", path, "одна закладка в панели - закладки не нужны, содержимое - в группу"))
+        if kind == "Table":
+            issues += check_tree_rows(node, path + ("sample",), attributes)
         if kind == "Table" and not items and dcs_kind(node.get("dataPath"), attributes) is None:
             issues.append(Issue("table-no-columns", path, "таблица без колонок"))
         if kind == "Pages" and "currentPage" in node:
