@@ -235,6 +235,11 @@ claude mcp list 2>/dev/null | grep -iE 'edtmcp|codepilot1c'
 - `tools/form-audit/form-audit.py` - каталог исходников, признак двуязычного проекта, `ЦВЕТА_ЗНАЧЕНИЯМИ` по параметру «Цвета в формах»;
 - `tools/yaxunit/yaxunit.py` - только если YAxUnit подключён: проекты основного кода и тестов, имена расширений, ветка разработки; конфиг стенда машины - копией `tools/yaxunit/stand.example.json` в `tools/yaxunit/stand.json` (файл в `.gitignore`). YAxUnit не подключён - каталог оставить как есть, строку YAxUnit в «Тестировании» `PROJECT.md` пометить «не подключён».
 
+Если используется Codex или Antigravity, сверь [профили чтения](../tools/read-sections/README.md)
+с итоговыми заголовками `PROJECT.md`. В частности, если раздел «Трекер задач и репозитории»
+вошёл в «Проект», убери старый заголовок из всех списков `profiles.json`. Проверь командой
+`python3 -B tools/read-sections/read-sections.py --check`. Не запускай замер токенов при настройке.
+
 ### Шаг 5.Е. Лицензия шаблона и правила участия
 
 `LICENSE` и `CONTRIBUTING.md` в корне - файлы самого шаблона, а не проекта:
